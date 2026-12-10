@@ -58,6 +58,9 @@
   .boton.seguro { background: var(--coral-claro); border-color: var(--coral); color: var(--coral-osc); }
   .boton.mini { min-height: 34px; padding: 4px 12px; font-size: 13px; border-radius: 8px; }
   .boton[disabled] { opacity: .5; cursor: default; }
+  .genera { margin-top: 8px; }
+  .generada { margin-top: 16px; }
+  .generada .ayuda { font-size: 12.5px; color: var(--tinta-2); margin-top: 8px; }
   .error { margin-top: 14px; padding: 10px 12px; border-radius: 10px; background: var(--coral-claro); color: var(--coral-osc); font-weight: 600; font-size: 14px; }
   .bien { margin-top: 14px; padding: 10px 12px; border-radius: 10px; background: var(--verde-claro); color: var(--verde-osc); font-weight: 600; font-size: 14px; }
 
@@ -173,8 +176,11 @@
   <p class="intro">Escribe el código de alta que te han dado y elige la clave con la que vas a entrar a partir de ahora.</p>
   <form id="f-alta" autocomplete="off">
     <div class="campo"><label for="a-codigo">Código de alta</label><input id="a-codigo" type="text" autocapitalize="characters" spellcheck="false" required></div>
-    <div class="campo"><label for="a-clave">Clave nueva</label><input id="a-clave" type="password" autocomplete="new-password" minlength="10" required><p class="ayuda">Mínimo 10 caracteres. No se puede recuperar: guárdala bien.</p></div>
+    <div class="campo"><label for="a-clave">Clave nueva</label><input id="a-clave" type="password" autocomplete="new-password" minlength="10" required><p class="ayuda">Mínimo 10 caracteres. No se puede recuperar: guárdala bien.</p><p class="genera"><button class="boton linea mini" type="button" id="a-generar">Generar una clave segura</button></p></div>
     <div class="campo"><label for="a-clave2">Repite la clave</label><input id="a-clave2" type="password" autocomplete="new-password" minlength="10" required></div>
+    <div class="nueva generada" id="a-generada" hidden><b>Tu clave nueva</b><code id="a-generada-texto"></code>
+      <div class="fila-b"><button class="boton mini" type="button" id="a-copiar">Copiar</button></div>
+      <p class="ayuda">Guárdala en una nota segura antes de continuar. Ya está puesta en los dos campos.</p></div>
     <button class="boton ancho" type="submit">Guardar clave y entrar</button>
     <p class="error" id="e-alta" role="alert" hidden></p>
   </form>
@@ -241,7 +247,7 @@
   var SIN_RED = 'No hay conexión con el servidor. Vuelve a intentarlo.';
   var VISTO = '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="8" fill="#10B981"/><path d="M4.6 8.3 7 10.6l4.4-5" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
-  var S = { clave: null, d: null, pestana: 'pendientes', mes: 0, dia: null, resalta: null, desfase: 0, nueva: null, msg: null };
+  var S = { clave: null, d: null, pestana: 'pendientes', mes: 0, dia: null, resalta: null, desfase: 0, nueva: null, msg: null, editando: false };
   var $ = function (id) { return document.getElementById(id); };
   function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 
@@ -302,6 +308,20 @@
     for (var i = 0; i < 8; i++) t += ABC[a[i] % ABC.length];
     return t.slice(0, 4) + '-' + t.slice(4);
   }
+  // Clave aleatoria de 20 caracteres en 4 grupos, sin letras ni números que se confundan
+  function generarClave() {
+    var abc = 'ABCDEFGHJKMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789', t = '', a = new Uint32Array(1);
+    var tope = Math.floor(4294967296 / abc.length) * abc.length;
+    while (t.length < 20) { crypto.getRandomValues(a); if (a[0] < tope) t += abc[a[0] % abc.length]; }
+    return t.slice(0, 5) + '-' + t.slice(5, 10) + '-' + t.slice(10, 15) + '-' + t.slice(15);
+  }
+  // Rellena los dos campos y enseña la clave para poder copiarla
+  function ponerClaveGenerada(pre, campo1, campo2) {
+    var c = generarClave();
+    $(campo1).value = c; $(campo2).value = c;
+    $(pre + '-generada-texto').textContent = c;
+    $(pre + '-generada').hidden = false;
+  }
   function enlacePortal() { return location.origin + location.pathname.replace(/admin(\.html)?$/, ''); }
   function mensajePara(p) {
     return 'Hola' + (p.nombre ? ' ' + p.nombre.split(' ')[0] : '') + ', ya puedes pedir tus vacaciones de ' + S.d.ajustes.anio + ' desde el móvil:\n' +
@@ -344,7 +364,7 @@
     var f = { pendientes: htmlPendientes, confirmadas: htmlConfirmadas, llaves: htmlLlaves, ajustes: htmlAjustes }[S.pestana];
     // No se repinta mientras se está escribiendo en un campo de la columna izquierda
     var act = document.activeElement;
-    if (!(act && $('izq').contains(act) && /INPUT|SELECT/.test(act.tagName))) $('izq').innerHTML = f();
+    if (!S.editando && !(act && $('izq').contains(act) && /INPUT|SELECT/.test(act.tagName))) $('izq').innerHTML = f();
     pintarCal();
   }
 
@@ -435,7 +455,11 @@
       '<li>Si una petición rompe una regla, la web no deja hacerla.</li></ul></div>' +
       '<div class="bloque"><h3>Cambiar la clave del panel</h3>' +
       '<form class="linea-f" id="f-clave" autocomplete="off"><div><label for="j-nueva">Clave nueva (mínimo 10)</label><input id="j-nueva" type="password" autocomplete="new-password" minlength="10" required></div>' +
-      '<div><label for="j-nueva2">Repítela</label><input id="j-nueva2" type="password" autocomplete="new-password" minlength="10" required></div><button class="boton" type="submit">Cambiar</button></form></div>';
+      '<div><label for="j-nueva2">Repítela</label><input id="j-nueva2" type="password" autocomplete="new-password" minlength="10" required></div><button class="boton" type="submit">Cambiar</button></form>' +
+      '<p class="genera"><button class="boton linea mini" type="button" id="j-generar">Generar una clave segura</button></p>' +
+      '<div class="nueva generada" id="j-generada" hidden><b>Tu clave nueva</b><code id="j-generada-texto"></code>' +
+      '<div class="fila-b"><button class="boton mini" type="button" id="j-copiar">Copiar</button></div>' +
+      '<p class="ayuda">Guárdala en una nota segura y pulsa Cambiar. Ya está puesta en los dos campos.</p></div></div>';
   }
 
   function pintarCal() {
@@ -583,6 +607,9 @@
   }
 
   /* ----- Eventos ----- */
+  $('a-generar').addEventListener('click', function () { ponerClaveGenerada('a', 'a-clave', 'a-clave2'); });
+  $('a-copiar').addEventListener('click', function () { copiar($('a-generada-texto').textContent, this, 'Copiada'); });
+  $('a-clave').addEventListener('input', function () { $('a-generada').hidden = true; });
   $('f-alta').addEventListener('submit', function (ev) {
     ev.preventDefault();
     var c1 = $('a-clave').value, c2 = $('a-clave2').value;
@@ -590,6 +617,7 @@
     rpc('vac_admin_configurar', { p_codigo: $('a-codigo').value.trim(), p_clave: c1 }).then(function (r) {
       if (!r.ok) { mostrar('alta', r.mensaje); return; }
       $('a-clave').value = $('a-clave2').value = $('a-codigo').value = '';
+      $('a-generada').hidden = true; $('a-generada-texto').textContent = '';
       entrar(c1);
     }).catch(function () { mostrar('alta', SIN_RED); });
   });
@@ -597,7 +625,7 @@
   $('b-salir').addEventListener('click', salir);
   document.querySelector('.pestanas').addEventListener('click', function (ev) {
     var b = ev.target.closest('button'); if (!b) return;
-    S.pestana = b.getAttribute('data-p'); S.msg = null; S.nueva = null;
+    S.pestana = b.getAttribute('data-p'); S.msg = null; S.nueva = null; S.editando = false;
     if (document.activeElement && $('izq').contains(document.activeElement)) document.activeElement.blur();
     pintar();
   });
@@ -625,11 +653,15 @@
         .then(function (r) { if (!r.ok) S.msg = { mal: true, texto: r.mensaje }; return cargar(true); })
         .catch(function () { S.msg = { mal: true, texto: SIN_RED }; pintar(); });
     }
+    if (t.id === 'j-generar') { S.editando = true; ponerClaveGenerada('j', 'j-nueva', 'j-nueva2'); return; }
+    if (t.id === 'j-copiar') { copiar($('j-generada-texto').textContent, t, 'Copiada'); return; }
     if (t.id === 'b-descargar') descargarCopia();
     if (t.id === 'b-calendario') descargarCalendario();
   });
+  $('izq').addEventListener('input', function () { S.editando = true; });
   $('izq').addEventListener('submit', function (ev) {
     ev.preventDefault();
+    S.editando = false;
     var f = ev.target;
     if (f.id === 'f-llave') {
       var nombre = $('l-nombre').value.trim(), grupo = $('l-grupo').value;
@@ -654,7 +686,7 @@
   });
   $('izq').addEventListener('change', function (ev) {
     var t = ev.target;
-    if (t.hasAttribute('data-nombre')) { ponerNombre(t.getAttribute('data-nombre'), t.value.trim(), t.getAttribute('data-grupo')); t.blur(); pintar(); }
+    if (t.hasAttribute('data-nombre')) { S.editando = false; ponerNombre(t.getAttribute('data-nombre'), t.value.trim(), t.getAttribute('data-grupo')); t.blur(); pintar(); }
     if (t.id === 'f-copia' && t.files && t.files[0]) cargarCopia(t.files[0]);
   });
 
