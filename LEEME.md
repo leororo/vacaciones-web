@@ -24,7 +24,8 @@ y un panel para que el admin las confirme.
 La base de datos ya está creada en Supabase (proyecto `vacaciones-local`, región París) y `web/config.js` ya apunta a ella.
 
 1. Elegir un código de alta de un solo uso y ejecutarlo en el editor de SQL de Supabase:
-   `update vac.ajustes set setup_hash = extensions.crypt('TU-CODIGO', extensions.gen_salt('bf'));`
+   `update vac.ajustes set admin_hash = null, setup_hash = extensions.crypt('TU-CODIGO', extensions.gen_salt('bf')) where id;`
+   (la misma línea sirve para cambiar de admin: quita la clave anterior y activa un código nuevo)
 2. Publicar la carpeta `web`: Cloudflare, conectado a este repositorio, ejecuta `npx wrangler deploy` en cada cambio de la rama `main`.
 3. Abrir `/admin`, escribir el código de alta y elegir la clave del panel.
 4. En "Llaves", dar de alta a cada persona y enviarle su llave.
