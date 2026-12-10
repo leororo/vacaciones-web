@@ -601,6 +601,7 @@
         guardarPersonas(l);
         S.msg = { texto: 'Copia cargada: ' + plural(n, 'persona', 'personas') + '.' };
       } catch (e) { S.msg = { mal: true, texto: 'Ese archivo no es una copia de llaves válida.' }; }
+      S.editando = false;
       pintar();
     };
     fr.readAsText(archivo);
@@ -658,7 +659,10 @@
     if (t.id === 'b-descargar') descargarCopia();
     if (t.id === 'b-calendario') descargarCalendario();
   });
-  $('izq').addEventListener('input', function () { S.editando = true; });
+  // Mientras se escribe en un campo de texto no se repinta la columna (un archivo elegido no cuenta)
+  $('izq').addEventListener('input', function (ev) {
+    if (ev.target.matches('input[type=text], input[type=password], input[type=number], select')) S.editando = true;
+  });
   $('izq').addEventListener('submit', function (ev) {
     ev.preventDefault();
     S.editando = false;
