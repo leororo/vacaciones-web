@@ -9,6 +9,7 @@ y un panel para que el admin las confirme.
 - `web/admin.html`: panel del admin (pensado para el ordenador de la oficina).
 - `web/config.js`: dirección y clave publicable del proyecto de Supabase.
 - `web/_headers`: cabeceras de seguridad para Cloudflare Pages.
+- `wrangler.jsonc`: le dice a Cloudflare que publique la carpeta `web` tal cual, sin compilar.
 - `aviso/worker.js`: Worker de Cloudflare que avisa a Supabase cada 2 días para que no se pause.
 - `db/schema.sql`: tablas, reglas y funciones de la base de datos.
 - `test/`: pruebas de las reglas (`reglas.sql`) y de las pantallas.
@@ -24,7 +25,7 @@ La base de datos ya está creada en Supabase (proyecto `vacaciones-local`, regi�
 
 1. Elegir un código de alta de un solo uso y ejecutarlo en el editor de SQL de Supabase:
    `update vac.ajustes set setup_hash = extensions.crypt('TU-CODIGO', extensions.gen_salt('bf'));`
-2. Publicar la carpeta `web` (Cloudflare Pages conectado a este repositorio: sin comando de compilación y con `web` como carpeta de salida).
+2. Publicar la carpeta `web`: Cloudflare, conectado a este repositorio, ejecuta `npx wrangler deploy` en cada cambio de la rama `main`.
 3. Abrir `/admin`, escribir el código de alta y elegir la clave del panel.
 4. En "Llaves", dar de alta a cada persona y enviarle su llave.
 

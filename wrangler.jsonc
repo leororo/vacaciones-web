@@ -1,0 +1,9 @@
+// Publicación en Cloudflare Workers: una web estática, sin compilación.
+// Cloudflare ejecuta "npx wrangler deploy" en cada cambio de la rama main.
+{
+  "name": "vacaciones-web",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./web"
+  }
+}
