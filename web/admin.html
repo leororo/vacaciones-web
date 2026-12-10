@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Panel de vacaciones</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231B2A41'/%3E%3Crect x='8' y='9' width='16' height='15' rx='3' fill='%23fff'/%3E%3Crect x='8' y='9' width='16' height='5' rx='2' fill='%23FF6B57'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --fondo: #F4F3EE; --tinta: #1B2A41; --tinta-2: #475569; --tinta-3: #64748B;
+    --linea: #E2E8F0; --linea-2: #CBD5E1; --suave: #F1F5F9; --gris: #94A3B8;
+    --verde: #10B981; --verde-osc: #047857; --verde-claro: #ECFDF5;
+    --coral: #FF6B57; --coral-osc: #C2402F; --coral-claro: #FFF0EE;
+    --ambar: #F59E0B; --ambar-claro: #FEF3C7; --ambar-osc: #B45309; --blanco: #FFFFFF;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 24px 16px 40px; background: var(--fondo); color: var(--tinta);
+    font-family: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font-weight: 500; font-size: 15px; line-height: 1.4; -webkit-font-smoothing: antialiased;
+  }
+  button, input, select { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  [hidden] { display: none !important; }
+  :focus-visible { outline: 3px solid var(--tinta); outline-offset: 2px; }
+  h1, h2, h3, p { margin: 0; }
+
+  .marco {
+    max-width: 1240px; margin: 0 auto; background: var(--blanco); border: 3px solid var(--tinta);
+    border-radius: 28px; padding: 28px 32px 32px; box-shadow: 0 18px 40px rgba(27, 42, 65, .10);
+  }
+  .marco.estrecho { max-width: 460px; padding: 36px 32px; margin-top: 6vh; }
+  @media (max-width: 640px) { body { padding: 10px 8px 24px; } .marco { padding: 20px 16px 24px; border-radius: 22px; } }
+
+  /* ----- Entrada ----- */
+  .estrecho h1 { font-size: 26px; font-weight: 800; letter-spacing: -.02em; }
+  .estrecho .intro { margin-top: 8px; color: var(--tinta-2); }
+  .campo { margin-top: 18px; }
+  .campo label { display: block; font-size: 13.5px; font-weight: 700; margin-bottom: 6px; }
+  .campo .ayuda { font-size: 12.5px; color: var(--tinta-3); margin-top: 5px; }
+  input[type=text], input[type=password], input[type=number], select {
+    width: 100%; height: 46px; padding: 0 12px; border: 1.5px solid var(--linea-2); border-radius: 10px; background: #F8FAFC;
+  }
+  input:focus, select:focus { outline: none; border-color: var(--tinta); background: var(--blanco); }
+  .boton {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 8px 18px;
+    border: 1.5px solid transparent; border-radius: 10px; font-weight: 700; background: var(--tinta); color: var(--blanco);
+  }
+  a.boton { text-decoration: none; }
+  .boton.ancho { width: 100%; margin-top: 20px; min-height: 50px; }
+  .boton.verde { background: var(--verde); }
+  .boton.coral { background: var(--coral); }
+  .boton.linea { background: var(--blanco); border-color: var(--linea-2); color: var(--tinta); }
+  .boton.seguro { background: var(--coral-claro); border-color: var(--coral); color: var(--coral-osc); }
+  .boton.mini { min-height: 34px; padding: 4px 12px; font-size: 13px; border-radius: 8px; }
+  .boton[disabled] { opacity: .5; cursor: default; }
+  .error { margin-top: 14px; padding: 10px 12px; border-radius: 10px; background: var(--coral-claro); color: var(--coral-osc); font-weight: 600; font-size: 14px; }
+  .bien { margin-top: 14px; padding: 10px 12px; border-radius: 10px; background: var(--verde-claro); color: var(--verde-osc); font-weight: 600; font-size: 14px; }
+
+  /* ----- Cabecera ----- */
+  .cab { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+  .cab h1 { font-size: 26px; font-weight: 800; letter-spacing: -.02em; }
+  .cab .dcha { display: flex; align-items: center; gap: 16px; font-size: 13px; color: var(--tinta-3); }
+  .cab .salir { border: 0; background: none; font-weight: 700; color: var(--tinta-2); text-decoration: underline; text-underline-offset: 3px; padding: 4px; }
+
+  .pestanas { display: inline-flex; flex-wrap: wrap; gap: 4px; margin-top: 16px; padding: 4px; border-radius: 12px; background: var(--linea); }
+  .pestanas button { min-height: 38px; padding: 6px 18px; border: 0; border-radius: 9px; background: transparent; font-weight: 600; color: var(--tinta-2); }
+  .pestanas button[aria-selected=true] { background: var(--blanco); color: var(--tinta); font-weight: 700; box-shadow: 0 1px 2px rgba(27,42,65,.10); }
+
+  .dos { display: grid; grid-template-columns: minmax(0, 9fr) minmax(0, 11fr); gap: 24px; margin-top: 20px; align-items: start; }
+  @media (max-width: 960px) { .dos { grid-template-columns: 1fr; } }
+  .dos.solo { grid-template-columns: minmax(0, 860px); }
+  .dos.solo .cal { display: none; }
+
+  /* ----- Tarjetas de petición ----- */
+  .tarjeta { border: 1.5px solid var(--linea); border-radius: 16px; padding: 16px 18px; margin-bottom: 14px; box-shadow: 0 2px 6px rgba(27,42,65,.04); }
+  .tarjeta.resaltada { border-color: var(--tinta); }
+  .t-arriba { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+  .t-fecha { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .t-fecha button { border: 0; background: none; padding: 0; font-size: 20px; font-weight: 700; text-align: left; }
+  .t-fecha button:hover { text-decoration: underline; text-underline-offset: 4px; }
+  .grupo { padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+  .g-sala { background: #E6EAF0; color: var(--tinta); }
+  .g-barra { background: var(--coral-claro); color: var(--coral-osc); }
+  .g-responsables { background: var(--verde-claro); color: var(--verde-osc); }
+  .quedan { padding: 5px 12px; border-radius: 8px; background: var(--ambar-claro); border: 1.2px solid var(--ambar); color: var(--ambar-osc); font-size: 12.5px; font-weight: 700; white-space: nowrap; }
+  .quien { margin-top: 6px; font-size: 15px; font-weight: 700; }
+  .quien.sin { font-weight: 600; color: var(--tinta-3); font-style: italic; }
+  .dato { margin-top: 2px; font-size: 13px; color: var(--tinta-3); }
+  .cumple { display: flex; align-items: center; gap: 7px; margin-top: 10px; font-size: 13px; font-weight: 700; color: var(--verde-osc); }
+  .cumple svg { width: 16px; height: 16px; }
+  .t-botones { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; }
+  .vacio { padding: 26px 18px; border: 1.5px dashed var(--linea-2); border-radius: 16px; text-align: center; color: var(--tinta-2); }
+  .subt { margin: 22px 0 10px; font-size: 13px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--tinta-3); }
+  .hist { list-style: none; margin: 0; padding: 0; font-size: 13.5px; }
+  .hist li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; padding: 9px 0; border-top: 1px solid var(--linea); }
+  .hist span:last-child { color: var(--tinta-3); }
+  .nota { font-size: 13px; color: var(--tinta-3); margin: 0 0 14px; }
+
+  /* ----- Calendario ----- */
+  .cal { border: 1.5px solid var(--linea); border-radius: 18px; padding: 20px 22px 18px; position: sticky; top: 16px; }
+  .mes { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .mes h2 { font-size: 19px; font-weight: 700; }
+  .mes button { width: 38px; height: 38px; border: 1px solid var(--linea); border-radius: 10px; background: var(--suave); display: grid; place-items: center; }
+  .mes button[disabled] { opacity: .35; cursor: default; }
+  .mes svg { width: 17px; height: 17px; }
+  .cab-sem, .rej { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
+  .cab-sem span { text-align: center; font-size: 12px; font-weight: 700; color: var(--tinta-3); padding-bottom: 6px; }
+  .cd {
+    min-height: 58px; padding: 7px 2px 6px; border: 1.5px solid var(--linea-2); border-radius: 10px; background: var(--blanco);
+    display: flex; flex-direction: column; align-items: center; gap: 5px; font-size: 14px; font-weight: 700;
+  }
+  .cd.tranquila { background: #F3F7FF; border-color: #C7D7F2; }
+  .cd.fuera { border-color: transparent; background: var(--suave); color: #A3B0C2; cursor: default; }
+  .cd.marcado { border-color: var(--tinta); box-shadow: 0 0 0 2px var(--tinta); }
+  .cd.de-tarjeta { box-shadow: 0 0 0 2px var(--coral); border-color: var(--coral); }
+  .puntos { display: flex; flex-wrap: wrap; justify-content: center; gap: 3px; min-height: 12px; }
+  .p { width: 9px; height: 9px; border-radius: 50%; }
+  .p-sala { background: var(--tinta); } .p-barra { background: var(--coral); } .p-responsables { background: var(--verde); }
+  .p.pend { box-shadow: 0 0 0 2px var(--blanco), 0 0 0 3.5px var(--ambar); margin: 2px; }
+  .ley { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 22px; margin: 14px 0 0; padding: 14px 0 0; border-top: 1px solid var(--linea); list-style: none; font-size: 13px; font-weight: 600; }
+  .ley li { display: flex; align-items: center; gap: 8px; }
+  .ley .cuadro { width: 14px; height: 14px; border-radius: 4px; background: #F3F7FF; border: 1.5px solid #C7D7F2; }
+  .ley .aro { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--ambar); }
+  .detalle { margin-top: 14px; padding: 12px 14px; border-radius: 12px; background: var(--suave); font-size: 13.5px; }
+  .detalle h3 { font-size: 14px; font-weight: 800; margin-bottom: 6px; }
+  .detalle ul { margin: 0; padding-left: 18px; }
+  .detalle li { margin: 2px 0; }
+
+  /* ----- Llaves ----- */
+  .franja { padding: 12px 14px; border-radius: 12px; background: var(--ambar-claro); border: 1.2px solid var(--ambar); color: #7C3A06; font-size: 13.5px; margin-bottom: 14px; }
+  .franja.azul { background: #F3F7FF; border-color: #C7D7F2; color: var(--tinta-2); }
+  .alta { display: grid; grid-template-columns: minmax(0, 1fr) 150px auto; gap: 10px; align-items: end; }
+  .alta label { display: block; font-size: 13px; font-weight: 700; margin-bottom: 6px; }
+  @media (max-width: 560px) { .alta { grid-template-columns: 1fr; } }
+  .nueva { margin-top: 14px; padding: 14px 16px; border-radius: 12px; background: var(--verde-claro); border: 1.2px solid var(--verde); }
+  .nueva code { display: block; margin: 6px 0 10px; font: 800 24px/1.2 ui-monospace, "SF Mono", Menlo, Consolas, monospace; letter-spacing: .08em; }
+  .nueva .fila-b { display: flex; flex-wrap: wrap; gap: 8px; }
+  table { width: 100%; border-collapse: collapse; margin-top: 16px; font-size: 13.5px; }
+  th { text-align: left; font-size: 12px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--tinta-3); padding: 8px 6px; border-bottom: 1.5px solid var(--linea); }
+  td { padding: 8px 6px; border-bottom: 1px solid var(--linea); vertical-align: middle; }
+  td input[type=text] { height: 36px; background: transparent; border-color: transparent; padding: 0 8px; font-weight: 700; }
+  td input[type=text]:hover { border-color: var(--linea-2); }
+  td input[type=text]::placeholder { font-weight: 500; font-style: italic; }
+  td code { font: 700 13.5px ui-monospace, "SF Mono", Menlo, Consolas, monospace; letter-spacing: .04em; white-space: nowrap; }
+  td.pedido { white-space: nowrap; }
+  .tabla { overflow-x: auto; }
+  tr.inactiva td { opacity: .5; }
+  .acciones { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+  .copias { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+
+  /* ----- Ajustes ----- */
+  .bloque { border: 1.5px solid var(--linea); border-radius: 16px; padding: 16px 18px; margin-bottom: 14px; }
+  .bloque h3 { font-size: 16px; font-weight: 800; margin-bottom: 4px; }
+  .bloque p { font-size: 13.5px; color: var(--tinta-2); }
+  .linea-f { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; margin-top: 12px; }
+  .linea-f > div { flex: 1 1 140px; }
+  .linea-f label { display: block; font-size: 13px; font-weight: 700; margin-bottom: 6px; }
+  .reglas { margin: 8px 0 0; padding-left: 18px; font-size: 13.5px; color: var(--tinta-2); }
+  .reglas li { margin: 3px 0; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+
+<!-- Primera vez -->
+<main class="marco estrecho" id="p-alta" hidden>
+  <h1>Primer acceso al panel</h1>
+  <p class="intro">Escribe el código de alta que te han dado y elige la clave con la que vas a entrar a partir de ahora.</p>
+  <form id="f-alta" autocomplete="off">
+    <div class="campo"><label for="a-codigo">Código de alta</label><input id="a-codigo" type="text" autocapitalize="characters" spellcheck="false" required></div>
+    <div class="campo"><label for="a-clave">Clave nueva</label><input id="a-clave" type="password" autocomplete="new-password" minlength="10" required><p class="ayuda">Mínimo 10 caracteres. No se puede recuperar: guárdala bien.</p></div>
+    <div class="campo"><label for="a-clave2">Repite la clave</label><input id="a-clave2" type="password" autocomplete="new-password" minlength="10" required></div>
+    <button class="boton ancho" type="submit">Guardar clave y entrar</button>
+    <p class="error" id="e-alta" role="alert" hidden></p>
+  </form>
+</main>
+
+<!-- Entrar -->
+<main class="marco estrecho" id="p-entrar" hidden>
+  <h1 id="t-entrar">Panel de vacaciones</h1>
+  <form id="f-entrar">
+    <div class="campo"><label for="e-clave">Clave del panel</label><input id="e-clave" type="password" autocomplete="current-password" required></div>
+    <button class="boton ancho" type="submit" id="b-entrar">Entrar</button>
+    <p class="error" id="e-entrar" role="alert" hidden></p>
+  </form>
+</main>
+
+<!-- Panel -->
+<div class="marco" id="p-panel" hidden>
+  <header class="cab">
+    <h1 id="t-panel">Panel de vacaciones</h1>
+    <div class="dcha"><span>Los nombres solo están en este ordenador</span><button class="salir" type="button" id="b-salir">Salir</button></div>
+  </header>
+
+  <div class="pestanas" role="tablist">
+    <button type="button" role="tab" data-p="pendientes" aria-selected="true">Pendientes</button>
+    <button type="button" role="tab" data-p="confirmadas" aria-selected="false">Confirmadas</button>
+    <button type="button" role="tab" data-p="llaves" aria-selected="false">Llaves</button>
+    <button type="button" role="tab" data-p="ajustes" aria-selected="false">Ajustes</button>
+  </div>
+  <p class="error" id="e-panel" role="alert" hidden></p>
+
+  <div class="dos" id="dos">
+    <section id="izq" aria-live="polite"></section>
+
+    <aside class="cal" aria-label="Calendario">
+      <div class="mes">
+        <button type="button" id="mes-ant" aria-label="Mes anterior"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 3.5 5.5 9l5.5 5.5"/></svg></button>
+        <h2 id="mes-titulo"></h2>
+        <button type="button" id="mes-sig" aria-label="Mes siguiente"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3.5 12.5 9 7 14.5"/></svg></button>
+      </div>
+      <div class="cab-sem" aria-hidden="true"><span>L</span><span>M</span><span>X</span><span>J</span><span>V</span><span>S</span><span>D</span></div>
+      <div class="rej" id="rej"></div>
+      <div class="detalle" id="detalle" hidden></div>
+      <ul class="ley">
+        <li><span class="p p-sala"></span>Sala</li>
+        <li><span class="p p-barra"></span>Barra</li>
+        <li><span class="p p-responsables"></span>Responsables</li>
+        <li><span class="aro"></span>Pendiente</li>
+        <li><span class="cuadro"></span>Fechas tranquilas</li>
+      </ul>
+    </aside>
+  </div>
+</div>
+
+<script src="config.js"></script>
+<script>
+(function () {
+  'use strict';
+  var CFG = window.VAC_CONFIG || {};
+  var MESES = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+  var MESES_C = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+  var DIAS = ['lunes','martes','miércoles','jueves','viernes','sábado','domingo'];
+  var GRUPOS = { sala: 'Sala', barra: 'Barra', responsables: 'Responsables' };
+  var ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';   // sin I, L, O, 0 ni 1 para que no se confundan
+  var SIN_RED = 'No hay conexión con el servidor. Vuelve a intentarlo.';
+  var VISTO = '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="8" fill="#10B981"/><path d="M4.6 8.3 7 10.6l4.4-5" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+  var S = { clave: null, d: null, pestana: 'pendientes', mes: 0, dia: null, resalta: null, desfase: 0, nueva: null, msg: null };
+  var $ = function (id) { return document.getElementById(id); };
+  function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+
+  /* ----- Fechas ----- */
+  function aFecha(iso) { var p = iso.split('-'); return new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])); }
+  function aIso(d) { return d.toISOString().slice(0, 10); }
+  function suma(iso, n) { var d = aFecha(iso); d.setUTCDate(d.getUTCDate() + n); return aIso(d); }
+  function diaSemana(iso) { var n = aFecha(iso).getUTCDay(); return n === 0 ? 7 : n; }
+  function lunesDe(iso) { return suma(iso, 1 - diaSemana(iso)); }
+  function num(iso) { return +iso.slice(8); }
+  function mesDe(iso) { return +iso.slice(5, 7) - 1; }
+  function rango(dias) {
+    if (!dias || !dias.length) return '';
+    var tramos = [], ini = dias[0], ant = dias[0];
+    for (var i = 1; i <= dias.length; i++) {
+      if (i < dias.length && dias[i] === suma(ant, 1)) { ant = dias[i]; continue; }
+      tramos.push([ini, ant]); ini = ant = dias[i];
+    }
+    if (tramos.length === 1) {
+      var a = tramos[0][0], b = tramos[0][1];
+      if (a === b) return num(a) + ' ' + MESES[mesDe(a)];
+      if (mesDe(a) === mesDe(b)) return num(a) + '–' + num(b) + ' ' + MESES[mesDe(a)];
+      return num(a) + ' ' + MESES_C[mesDe(a)] + ' – ' + num(b) + ' ' + MESES_C[mesDe(b)];
+    }
+    return tramos.map(function (t) { return t[0] === t[1] ? num(t[0]) + ' ' + MESES_C[mesDe(t[0])] : num(t[0]) + '–' + num(t[1]) + ' ' + MESES_C[mesDe(t[1])]; }).join(' · ');
+  }
+  function plural(n, uno, varios) { return n + ' ' + (n === 1 ? uno : varios); }
+  function queda(caduca) {
+    var ms = Date.parse(caduca) - (Date.now() + S.desfase);
+    if (ms <= 0) return '0:00';
+    var min = Math.floor(ms / 60000), h = Math.floor(min / 60), m = min % 60;
+    return h + ':' + (m < 10 ? '0' : '') + m;
+  }
+  function fechaCorta(ts) { var d = new Date(ts); return d.getDate() + ' ' + MESES_C[d.getMonth()]; }
+
+  /* ----- Servidor ----- */
+  function rpc(fn, args) {
+    return fetch(CFG.url + '/rest/v1/rpc/' + fn, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'apikey': CFG.key }, body: JSON.stringify(args || {})
+    }).then(function (r) { if (!r.ok) throw new Error('servidor'); return r.json(); });
+  }
+
+  /* ----- Nombres y llaves: SOLO en este navegador ----- */
+  // personas = [{ id, llave, nombre, grupo }]
+  function leerPersonas() { try { return JSON.parse(localStorage.getItem('vac_personas') || '[]'); } catch (e) { return []; } }
+  function guardarPersonas(lista) { try { localStorage.setItem('vac_personas', JSON.stringify(lista)); return true; } catch (e) { return false; } }
+  function persona(id) { var l = leerPersonas(); for (var i = 0; i < l.length; i++) if (l[i].id === id) return l[i]; return null; }
+  function nombreDe(id) { var p = persona(id); return p && p.nombre ? p.nombre : null; }
+  function ponerNombre(id, nombre, grupo) {
+    var l = leerPersonas(), p = null;
+    for (var i = 0; i < l.length; i++) if (l[i].id === id) p = l[i];
+    if (!p) { p = { id: id, llave: '', nombre: '', grupo: grupo }; l.push(p); }
+    p.nombre = nombre; guardarPersonas(l);
+  }
+  function generarLlave() {
+    var a = new Uint32Array(8), t = '';
+    crypto.getRandomValues(a);
+    for (var i = 0; i < 8; i++) t += ABC[a[i] % ABC.length];
+    return t.slice(0, 4) + '-' + t.slice(4);
+  }
+  function enlacePortal() { return location.origin + location.pathname.replace(/admin(\.html)?$/, ''); }
+  function mensajePara(p) {
+    return 'Hola' + (p.nombre ? ' ' + p.nombre.split(' ')[0] : '') + ', ya puedes pedir tus vacaciones de ' + S.d.ajustes.anio + ' desde el móvil:\n' +
+      enlacePortal() + '\n\nTu llave de acceso es: ' + p.llave + '\nEs personal, no la compartas.';
+  }
+  function enlaceWhatsApp(p) { return 'https://wa.me/?text=' + encodeURIComponent(mensajePara(p)); }
+  function copiar(texto, boton, hecho) {
+    var ok = function () { var t = boton.textContent; boton.textContent = hecho || 'Copiado'; setTimeout(function () { boton.textContent = t; }, 1600); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(texto).then(ok, function () { copiaAntigua(texto); ok(); });
+    else { copiaAntigua(texto); ok(); }
+  }
+  function copiaAntigua(texto) {
+    var ta = document.createElement('textarea'); ta.value = texto; document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); } catch (e) {} ta.remove();
+  }
+
+  /* ----- Datos derivados ----- */
+  function activas() { return S.d.peticiones.filter(function (p) { return p.estado === 'pendiente' || p.estado === 'confirmada'; }); }
+  function porDia() {
+    var m = {};
+    activas().forEach(function (p) { p.dias.forEach(function (iso) { (m[iso] = m[iso] || []).push(p); }); });
+    return m;
+  }
+  function esTranquila(iso) { return S.d.tranquilas.some(function (t) { return iso >= t.desde && iso <= t.hasta; }); }
+  function llave(id) { for (var i = 0; i < S.d.llaves.length; i++) if (S.d.llaves[i].id === id) return S.d.llaves[i]; return null; }
+
+  /* ----- Pintar ----- */
+  function pintar() {
+    var d = S.d, pend = d.peticiones.filter(function (p) { return p.estado === 'pendiente'; }).length,
+        conf = d.peticiones.filter(function (p) { return p.estado === 'confirmada'; }).length;
+    $('t-panel').textContent = 'Panel de vacaciones ' + d.ajustes.anio;
+    document.title = (pend ? '(' + pend + ') ' : '') + 'Panel de vacaciones ' + d.ajustes.anio;
+    document.querySelectorAll('.pestanas button').forEach(function (b) {
+      var p = b.getAttribute('data-p');
+      b.setAttribute('aria-selected', p === S.pestana);
+      if (p === 'pendientes') b.textContent = 'Pendientes (' + pend + ')';
+      if (p === 'confirmadas') b.textContent = 'Confirmadas (' + conf + ')';
+    });
+    $('dos').classList.toggle('solo', S.pestana === 'llaves' || S.pestana === 'ajustes');
+    var f = { pendientes: htmlPendientes, confirmadas: htmlConfirmadas, llaves: htmlLlaves, ajustes: htmlAjustes }[S.pestana];
+    // No se repinta mientras se está escribiendo en un campo de la columna izquierda
+    var act = document.activeElement;
+    if (!(act && $('izq').contains(act) && /INPUT|SELECT/.test(act.tagName))) $('izq').innerHTML = f();
+    pintarCal();
+  }
+
+  function tarjeta(p, botones) {
+    var n = nombreDe(p.llave_id), ll = llave(p.llave_id) || {}, aj = S.d.ajustes;
+    return '<article class="tarjeta' + (S.resalta === p.id ? ' resaltada' : '') + '">' +
+      '<div class="t-arriba"><div class="t-fecha"><button type="button" data-ver="' + p.id + '" title="Ver en el calendario">' + rango(p.dias) + '</button>' +
+      '<span class="grupo g-' + p.grupo + '">' + GRUPOS[p.grupo] + '</span></div>' +
+      (p.estado === 'pendiente' ? '<span class="quedan">Quedan ' + queda(p.caduca) + ' h</span>' : '') + '</div>' +
+      '<p class="quien' + (n ? '' : ' sin') + '">' + (n ? esc(n) : 'Sin nombre en este ordenador') + '</p>' +
+      '<p class="dato">' + (p.tipo === 'semana' ? 'Semana completa' : plural(p.dias.length, 'día suelto', 'días sueltos')) +
+      ' · lleva ' + (ll.semanas_usadas || 0) + ' de ' + aj.semanas_total + ' semanas y ' + (ll.dias_usados || 0) + ' de ' + aj.dias_total + ' días</p>' +
+      (p.estado === 'pendiente' ? '<p class="cumple">' + VISTO + 'Cumple las reglas</p>' : '') +
+      '<div class="t-botones">' + botones + '</div></article>';
+  }
+  function htmlPendientes() {
+    var ps = S.d.peticiones.filter(function (p) { return p.estado === 'pendiente'; })
+      .sort(function (a, b) { return a.caduca < b.caduca ? -1 : 1; });
+    if (!ps.length) return '<div class="vacio">No hay peticiones pendientes.<br>Cuando alguien pida días, aparecerán aquí.</div>';
+    return '<p class="nota">Ordenadas por las que caducan antes. Si pasan ' + S.d.ajustes.plazo_horas + ' h sin confirmar, los días se liberan solos.</p>' +
+      ps.map(function (p) {
+        return tarjeta(p, '<button class="boton verde" type="button" data-accion="confirmar" data-id="' + p.id + '">Confirmar</button>' +
+          '<button class="boton linea" type="button" data-accion="rechazar" data-id="' + p.id + '">Rechazar</button>');
+      }).join('');
+  }
+  var HIST = { rechazada: 'Rechazada', caducada: 'Caducó sin confirmar', cancelada: 'La canceló el trabajador', anulada: 'Anulada' };
+  function htmlConfirmadas() {
+    var ps = S.d.peticiones.filter(function (p) { return p.estado === 'confirmada'; });
+    var h = ps.length ? '<p class="nota">Para cambiar unas vacaciones confirmadas, anúlalas y que la persona vuelva a pedir.</p>' +
+        '<p style="margin:0 0 14px"><button class="boton linea" type="button" id="b-calendario">Descargar calendario (Excel)</button></p>' +
+        ps.map(function (p) { return tarjeta(p, '<button class="boton linea" type="button" data-accion="anular" data-id="' + p.id + '">Anular</button><span></span>'); }).join('')
+      : '<div class="vacio">Todavía no hay vacaciones confirmadas.</div>';
+    var viejas = S.d.peticiones.filter(function (p) { return HIST[p.estado]; })
+      .sort(function (a, b) { return a.resuelta > b.resuelta ? -1 : 1; });
+    if (viejas.length) {
+      h += '<h3 class="subt">Últimos 30 días</h3><ul class="hist">' + viejas.map(function (p) {
+        var n = nombreDe(p.llave_id);
+        return '<li><span><b>' + rango(p.dias) + '</b> · ' + (n ? esc(n) : GRUPOS[p.grupo]) + '</span><span>' + HIST[p.estado] + ' el ' + fechaCorta(p.resuelta) + '</span></li>';
+      }).join('') + '</ul>';
+    }
+    return h;
+  }
+
+  function htmlLlaves() {
+    var locales = leerPersonas(), sinNombre = S.d.llaves.filter(function (l) { return !nombreDe(l.id); }).length;
+    var h = '';
+    if (sinNombre) h += '<p class="franja">Hay ' + plural(sinNombre, 'llave', 'llaves') + ' sin nombre en este ordenador. Si tienes una copia, cárgala abajo; si no, escribe el nombre en la tabla.</p>';
+    h += '<p class="franja azul">Los nombres y las llaves se guardan solo en este navegador, no en internet. Descarga una copia cada vez que crees llaves: si se borran los datos del navegador, sin copia habría que repartir llaves nuevas. La copia lleva también las vacaciones confirmadas.</p>';
+    h += '<form class="alta" id="f-llave" autocomplete="off"><div><label for="l-nombre">Nombre</label><input id="l-nombre" type="text" maxlength="60" required></div>' +
+      '<div><label for="l-grupo">Grupo</label><select id="l-grupo"><option value="sala">Sala</option><option value="barra">Barra</option><option value="responsables">Responsables</option></select></div>' +
+      '<button class="boton" type="submit">Crear llave</button></form>';
+    if (S.msg) h += '<p class="' + (S.msg.mal ? 'error' : 'bien') + '" role="status">' + esc(S.msg.texto) + '</p>';
+    if (S.nueva) {
+      var pn = persona(S.nueva);
+      if (pn) h += '<div class="nueva"><b>Llave de ' + esc(pn.nombre) + ' (' + GRUPOS[pn.grupo] + ')</b><code>' + esc(pn.llave) + '</code>' +
+        '<div class="fila-b"><button class="boton mini" type="button" data-copiar-msg="' + pn.id + '">Copiar mensaje</button>' +
+        '<a class="boton mini verde" target="_blank" rel="noopener noreferrer" href="' + esc(enlaceWhatsApp(pn)) + '">Abrir en WhatsApp</a>' +
+        '<button class="boton mini linea" type="button" data-copiar-llave="' + pn.id + '">Copiar solo la llave</button></div></div>';
+    }
+    if (S.d.llaves.length) {
+      h += '<div class="tabla"><table><thead><tr><th>Nombre</th><th>Grupo</th><th>Llave</th><th>Pedido</th><th></th></tr></thead><tbody>';
+      S.d.llaves.forEach(function (l) {
+        var p = persona(l.id) || {};
+        h += '<tr class="' + (l.activa ? '' : 'inactiva') + '"><td><input type="text" data-nombre="' + l.id + '" data-grupo="' + l.grupo + '" value="' + esc(p.nombre || '') + '" placeholder="Sin nombre" maxlength="60" aria-label="Nombre"></td>' +
+          '<td><span class="grupo g-' + l.grupo + '">' + GRUPOS[l.grupo] + '</span></td>' +
+          '<td>' + (p.llave ? '<code>' + esc(p.llave) + '</code>' : '<span class="dato">No está aquí</span>') + '</td>' +
+          '<td class="pedido">' + l.semanas_usadas + ' sem · ' + l.dias_usados + ' d</td>' +
+          '<td><div class="acciones">' + (p.llave && l.activa ? '<button class="boton mini linea" type="button" data-copiar-msg="' + l.id + '">Copiar mensaje</button>' +
+            '<a class="boton mini linea" target="_blank" rel="noopener noreferrer" href="' + esc(enlaceWhatsApp(p)) + '">WhatsApp</a>' : '') +
+          '<button class="boton mini linea" type="button" data-activa="' + l.id + '" data-valor="' + (l.activa ? '0' : '1') + '">' + (l.activa ? 'Desactivar' : 'Activar') + '</button></div></td></tr>';
+      });
+      h += '</tbody></table></div>';
+    } else h += '<div class="vacio" style="margin-top:16px">Aún no hay llaves. Crea la primera arriba.</div>';
+    h += '<div class="copias"><button class="boton linea" type="button" id="b-descargar"' + (locales.length || S.d.peticiones.length ? '' : ' disabled') + '>Descargar copia</button>' +
+      '<label class="boton linea" for="f-copia">Cargar copia</label><input id="f-copia" type="file" accept="application/json,.json" hidden></div>';
+    return h;
+  }
+
+  function htmlAjustes() {
+    var aj = S.d.ajustes;
+    return (S.msg ? '<p class="' + (S.msg.mal ? 'error' : 'bien') + '" role="status" style="margin:0 0 14px">' + esc(S.msg.texto) + '</p>' : '') +
+      '<div class="bloque"><h3>Plazo para confirmar</h3><p>Horas que una petición guarda los días mientras espera tu confirmación. Pasado ese tiempo, se liberan solos.</p>' +
+      '<form class="linea-f" id="f-plazo"><div><label for="j-plazo">Horas</label><input id="j-plazo" type="number" min="1" max="720" value="' + aj.plazo_horas + '" required></div><button class="boton" type="submit">Guardar</button></form></div>' +
+      '<div class="bloque"><h3>Reglas que aplica la web</h3><ul class="reglas">' +
+      '<li>Cada persona: ' + aj.semanas_total + ' semanas completas (lunes a domingo) + ' + aj.dias_total + ' días sueltos.</li>' +
+      '<li>Fechas tranquilas (' + S.d.tranquilas.map(function (t) { return rango([t.desde]) === rango([t.hasta]) ? rango([t.desde]) : num(t.desde) + ' ' + MESES_C[mesDe(t.desde)] + ' – ' + num(t.hasta) + ' ' + MESES_C[mesDe(t.hasta)]; }).join(', ') + '): hasta 2 de sala a la vez.</li>' +
+      '<li>Resto del año: 1 de sala.</li><li>Barra: máximo 1. Responsables: máximo 1.</li><li>Nunca coinciden sala, barra y responsables el mismo día.</li>' +
+      '<li>Si una petición rompe una regla, la web no deja hacerla.</li></ul></div>' +
+      '<div class="bloque"><h3>Cambiar la clave del panel</h3>' +
+      '<form class="linea-f" id="f-clave" autocomplete="off"><div><label for="j-nueva">Clave nueva (mínimo 10)</label><input id="j-nueva" type="password" autocomplete="new-password" minlength="10" required></div>' +
+      '<div><label for="j-nueva2">Repítela</label><input id="j-nueva2" type="password" autocomplete="new-password" minlength="10" required></div><button class="boton" type="submit">Cambiar</button></form></div>';
+  }
+
+  function pintarCal() {
+    var anio = S.d.ajustes.anio, mes = S.mes, m = porDia();
+    $('mes-titulo').textContent = MESES[mes].charAt(0).toUpperCase() + MESES[mes].slice(1) + ' ' + anio;
+    $('mes-ant').disabled = mes === 0; $('mes-sig').disabled = mes === 11;
+    var primero = aIso(new Date(Date.UTC(anio, mes, 1))), ultimo = aIso(new Date(Date.UTC(anio, mes + 1, 0)));
+    var resaltados = {};
+    if (S.resalta) S.d.peticiones.forEach(function (p) { if (p.id === S.resalta) p.dias.forEach(function (i) { resaltados[i] = 1; }); });
+    var h = '';
+    for (var iso = lunesDe(primero); iso <= suma(lunesDe(ultimo), 6); iso = suma(iso, 1)) {
+      if (mesDe(iso) !== mes) { h += '<div class="cd fuera">' + num(iso) + '</div>'; continue; }
+      var ps = m[iso] || [];
+      var puntos = ps.map(function (p) { return '<span class="p p-' + p.grupo + (p.estado === 'pendiente' ? ' pend' : '') + '"></span>'; }).join('');
+      var quien = ps.map(function (p) { return (nombreDe(p.llave_id) || GRUPOS[p.grupo]) + (p.estado === 'pendiente' ? ' (pendiente)' : ''); }).join(', ');
+      h += '<button type="button" class="cd' + (esTranquila(iso) ? ' tranquila' : '') + (S.dia === iso ? ' marcado' : '') + (resaltados[iso] ? ' de-tarjeta' : '') +
+        '" data-dia="' + iso + '" aria-label="' + num(iso) + ' de ' + MESES[mes] + (quien ? ': ' + esc(quien) : ': nadie fuera') + '">' +
+        num(iso) + '<span class="puntos">' + puntos + '</span></button>';
+    }
+    $('rej').innerHTML = h;
+    var det = $('detalle');
+    if (S.dia && mesDe(S.dia) === mes) {
+      var lista = m[S.dia] || [];
+      det.innerHTML = '<h3>' + DIAS[diaSemana(S.dia) - 1].charAt(0).toUpperCase() + DIAS[diaSemana(S.dia) - 1].slice(1) + ' ' + num(S.dia) + ' de ' + MESES[mes] +
+        (esTranquila(S.dia) ? ' · fecha tranquila' : '') + '</h3>' +
+        (lista.length ? '<ul>' + lista.map(function (p) {
+          var n = nombreDe(p.llave_id);
+          return '<li><b>' + (n ? esc(n) : 'Sin nombre') + '</b> · ' + GRUPOS[p.grupo] + ' · ' + (p.estado === 'pendiente' ? 'pendiente' : 'confirmada') + '</li>';
+        }).join('') + '</ul>' : 'Nadie de vacaciones este día.');
+      det.hidden = false;
+    } else det.hidden = true;
+  }
+
+  /* ----- Acciones ----- */
+  function errorPanel(t) { var e = $('e-panel'); if (t) { e.textContent = t; e.hidden = false; } else e.hidden = true; }
+  function cargar(callado) {
+    return rpc('vac_admin_panel', { p_clave: S.clave }).then(function (d) {
+      if (!d.ok) { salir(d.mensaje); return false; }
+      S.d = d; S.desfase = Date.parse(d.ahora) - Date.now();
+      if (!callado) errorPanel(null);
+      pintar(); return true;
+    }).catch(function () { if (!callado) errorPanel(SIN_RED); return false; });
+  }
+  function entrar(clave) {
+    S.clave = clave;
+    $('b-entrar').disabled = true;
+    return rpc('vac_admin_panel', { p_clave: clave }).then(function (d) {
+      $('b-entrar').disabled = false;
+      if (!d.ok) { mostrar('entrar', d.mensaje); return; }
+      try { sessionStorage.setItem('vac_admin', clave); } catch (e) {}
+      S.d = d; S.desfase = Date.parse(d.ahora) - Date.now();
+      var hoy = d.hoy; S.mes = +hoy.slice(0, 4) === d.ajustes.anio ? mesDe(hoy) : 0;
+      // Empieza en el mes de la petición pendiente más próxima, si la hay
+      var pend = d.peticiones.filter(function (p) { return p.estado === 'pendiente'; });
+      if (pend.length) S.mes = mesDe(pend[0].dias[0]);
+      $('e-clave').value = '';
+      mostrar('panel'); pintar();
+    }).catch(function () { $('b-entrar').disabled = false; mostrar('entrar', SIN_RED); });
+  }
+  function mostrar(cual, error) {
+    $('p-alta').hidden = cual !== 'alta'; $('p-entrar').hidden = cual !== 'entrar'; $('p-panel').hidden = cual !== 'panel';
+    var e = $(cual === 'alta' ? 'e-alta' : 'e-entrar');
+    if (cual !== 'panel') { if (error) { e.textContent = error; e.hidden = false; } else e.hidden = true; }
+  }
+  function salir(mensaje) {
+    try { sessionStorage.removeItem('vac_admin'); } catch (e) {}
+    S.clave = null; S.d = null;
+    mostrar('entrar', typeof mensaje === 'string' ? mensaje : null);
+  }
+  function resolver(boton) {
+    var accion = boton.getAttribute('data-accion'), id = boton.getAttribute('data-id');
+    if (accion !== 'confirmar' && !boton.classList.contains('seguro')) {
+      var t = boton.textContent; boton.classList.add('seguro'); boton.textContent = 'Toca otra vez para ' + accion;
+      setTimeout(function () { if (boton.isConnected) { boton.classList.remove('seguro'); boton.textContent = t; } }, 4000);
+      return;
+    }
+    boton.disabled = true;
+    rpc('vac_admin_resolver', { p_clave: S.clave, p_id: id, p_accion: accion })
+      .then(function (r) { errorPanel(r.ok ? null : r.mensaje); if (S.resalta === id) S.resalta = null; return cargar(true); })
+      .catch(function () { errorPanel(SIN_RED); boton.disabled = false; });
+  }
+  function crearLlave(nombre, grupo, intento) {
+    var ll = generarLlave();
+    return rpc('vac_admin_crear_llave', { p_clave: S.clave, p_llave: ll, p_grupo: grupo }).then(function (r) {
+      if (!r.ok) {
+        if (r.error === 'repetida' && (intento || 0) < 3) return crearLlave(nombre, grupo, (intento || 0) + 1);
+        S.msg = { mal: true, texto: r.mensaje }; return cargar(true);
+      }
+      var l = leerPersonas(); l.push({ id: r.id, llave: ll, nombre: nombre, grupo: grupo });
+      var guardado = guardarPersonas(l);
+      S.nueva = r.id;
+      S.msg = guardado ? null : { mal: true, texto: 'La llave se ha creado, pero este navegador no deja guardarla. Apúntala ahora: ' + ll };
+      return cargar(true);
+    }).catch(function () { S.msg = { mal: true, texto: SIN_RED }; pintar(); });
+  }
+  function descargarCopia() {
+    var datos = { tipo: 'vacaciones-copia', anio: S.d.ajustes.anio, guardado: new Date().toISOString(),
+      personas: leerPersonas(), confirmadas: confirmadas() };
+    bajar(JSON.stringify(datos, null, 2), 'application/json', 'vacaciones-copia-' + new Date().toISOString().slice(0, 10) + '.json');
+  }
+  // Vacaciones confirmadas, con el nombre que hay en este ordenador
+  function confirmadas() {
+    return S.d.peticiones.filter(function (p) { return p.estado === 'confirmada'; }).map(function (p) {
+      return { nombre: nombreDe(p.llave_id) || '', grupo: p.grupo, tipo: p.tipo, desde: p.dias[0], hasta: p.dias[p.dias.length - 1], dias: p.dias };
+    }).sort(function (a, b) { return a.desde < b.desde ? -1 : a.desde > b.desde ? 1 : 0; });
+  }
+  function bajar(texto, tipo, nombre) {
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([texto], { type: tipo }));
+    a.download = nombre;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+  }
+  // Calendario de confirmadas en una hoja que abre Excel
+  function descargarCalendario() {
+    function f(iso) { return iso.slice(8) + '/' + iso.slice(5, 7) + '/' + iso.slice(0, 4); }
+    function c(v) { v = String(v); if (/^[=+\-@]/.test(v)) v = "'" + v; return '"' + v.replace(/"/g, '""') + '"'; }
+    var filas = [['Nombre', 'Grupo', 'Tipo', 'Desde', 'Hasta', 'Días', 'Fechas']];
+    confirmadas().forEach(function (v) {
+      filas.push([v.nombre || 'Sin nombre', GRUPOS[v.grupo], v.tipo === 'semana' ? 'Semana completa' : 'Días sueltos', f(v.desde), f(v.hasta), v.dias.length, v.dias.map(f).join(', ')]);
+    });
+    var csv = '\uFEFF' + filas.map(function (r) { return r.map(c).join(';'); }).join('\r\n');
+    bajar(csv, 'text/csv;charset=utf-8', 'vacaciones-confirmadas-' + S.d.ajustes.anio + '.csv');
+  }
+  function cargarCopia(archivo) {
+    var fr = new FileReader();
+    fr.onload = function () {
+      try {
+        var j = JSON.parse(fr.result), nuevas = Array.isArray(j) ? j : j.personas;
+        if (!Array.isArray(nuevas)) throw new Error('formato');
+        var l = leerPersonas(), n = 0;
+        nuevas.forEach(function (p) {
+          if (!p || typeof p.id !== 'string') return;
+          var ya = null; l.forEach(function (x) { if (x.id === p.id) ya = x; });
+          var limpia = { id: p.id, llave: String(p.llave || ''), nombre: String(p.nombre || '').slice(0, 60), grupo: String(p.grupo || '') };
+          if (ya) { ya.llave = ya.llave || limpia.llave; ya.nombre = ya.nombre || limpia.nombre; } else l.push(limpia);
+          n++;
+        });
+        guardarPersonas(l);
+        S.msg = { texto: 'Copia cargada: ' + plural(n, 'persona', 'personas') + '.' };
+      } catch (e) { S.msg = { mal: true, texto: 'Ese archivo no es una copia de llaves válida.' }; }
+      pintar();
+    };
+    fr.readAsText(archivo);
+  }
+
+  /* ----- Eventos ----- */
+  $('f-alta').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var c1 = $('a-clave').value, c2 = $('a-clave2').value;
+    if (c1 !== c2) { mostrar('alta', 'Las dos claves no coinciden.'); return; }
+    rpc('vac_admin_configurar', { p_codigo: $('a-codigo').value.trim(), p_clave: c1 }).then(function (r) {
+      if (!r.ok) { mostrar('alta', r.mensaje); return; }
+      $('a-clave').value = $('a-clave2').value = $('a-codigo').value = '';
+      entrar(c1);
+    }).catch(function () { mostrar('alta', SIN_RED); });
+  });
+  $('f-entrar').addEventListener('submit', function (ev) { ev.preventDefault(); entrar($('e-clave').value); });
+  $('b-salir').addEventListener('click', salir);
+  document.querySelector('.pestanas').addEventListener('click', function (ev) {
+    var b = ev.target.closest('button'); if (!b) return;
+    S.pestana = b.getAttribute('data-p'); S.msg = null; S.nueva = null;
+    if (document.activeElement && $('izq').contains(document.activeElement)) document.activeElement.blur();
+    pintar();
+  });
+  $('mes-ant').addEventListener('click', function () { if (S.mes > 0) { S.mes--; S.dia = null; pintarCal(); } });
+  $('mes-sig').addEventListener('click', function () { if (S.mes < 11) { S.mes++; S.dia = null; pintarCal(); } });
+  $('rej').addEventListener('click', function (ev) {
+    var b = ev.target.closest('[data-dia]'); if (!b) return;
+    var iso = b.getAttribute('data-dia'); S.dia = S.dia === iso ? null : iso; pintarCal();
+  });
+  $('izq').addEventListener('click', function (ev) {
+    var t = ev.target, b;
+    if ((b = t.closest('[data-accion]'))) return resolver(b);
+    if ((b = t.closest('[data-ver]'))) {
+      var id = b.getAttribute('data-ver');
+      S.d.peticiones.forEach(function (p) { if (p.id === id) { S.mes = mesDe(p.dias[0]); S.resalta = id; S.dia = null; } });
+      document.querySelectorAll('.tarjeta').forEach(function (x) { x.classList.remove('resaltada'); });
+      b.closest('.tarjeta').classList.add('resaltada');
+      return pintarCal();
+    }
+    if ((b = t.closest('[data-copiar-msg]'))) { var p = persona(b.getAttribute('data-copiar-msg')); if (p) copiar(mensajePara(p), b, 'Mensaje copiado'); return; }
+    if ((b = t.closest('[data-copiar-llave]'))) { var q = persona(b.getAttribute('data-copiar-llave')); if (q) copiar(q.llave, b, 'Llave copiada'); return; }
+    if ((b = t.closest('[data-activa]'))) {
+      b.disabled = true;
+      return rpc('vac_admin_llave_activa', { p_clave: S.clave, p_id: b.getAttribute('data-activa'), p_activa: b.getAttribute('data-valor') === '1' })
+        .then(function (r) { if (!r.ok) S.msg = { mal: true, texto: r.mensaje }; return cargar(true); })
+        .catch(function () { S.msg = { mal: true, texto: SIN_RED }; pintar(); });
+    }
+    if (t.id === 'b-descargar') descargarCopia();
+    if (t.id === 'b-calendario') descargarCalendario();
+  });
+  $('izq').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var f = ev.target;
+    if (f.id === 'f-llave') {
+      var nombre = $('l-nombre').value.trim(), grupo = $('l-grupo').value;
+      if (!nombre) return;
+      f.querySelector('button').disabled = true; document.activeElement.blur();
+      crearLlave(nombre, grupo);
+    } else if (f.id === 'f-plazo') {
+      var h = parseInt($('j-plazo').value, 10); document.activeElement.blur();
+      rpc('vac_admin_ajustes', { p_clave: S.clave, p_plazo_horas: h }).then(function (r) {
+        S.msg = r.ok ? { texto: 'Plazo guardado: ' + h + ' h. Vale para las peticiones nuevas.' } : { mal: true, texto: r.mensaje };
+        return cargar(true);
+      }).catch(function () { S.msg = { mal: true, texto: SIN_RED }; pintar(); });
+    } else if (f.id === 'f-clave') {
+      var n1 = $('j-nueva').value, n2 = $('j-nueva2').value; document.activeElement.blur();
+      if (n1 !== n2) { S.msg = { mal: true, texto: 'Las dos claves no coinciden.' }; return pintar(); }
+      rpc('vac_admin_cambiar_clave', { p_clave: S.clave, p_nueva: n1 }).then(function (r) {
+        if (r.ok) { S.clave = n1; try { sessionStorage.setItem('vac_admin', n1); } catch (e) {} S.msg = { texto: 'Clave cambiada.' }; }
+        else S.msg = { mal: true, texto: r.mensaje };
+        pintar();
+      }).catch(function () { S.msg = { mal: true, texto: SIN_RED }; pintar(); });
+    }
+  });
+  $('izq').addEventListener('change', function (ev) {
+    var t = ev.target;
+    if (t.hasAttribute('data-nombre')) { ponerNombre(t.getAttribute('data-nombre'), t.value.trim(), t.getAttribute('data-grupo')); t.blur(); pintar(); }
+    if (t.id === 'f-copia' && t.files && t.files[0]) cargarCopia(t.files[0]);
+  });
+
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && S.d) cargar(true); });
+  setInterval(function () { if (!document.hidden && S.d) cargar(true); }, 60000);
+
+  /* ----- Arranque ----- */
+  rpc('vac_admin_inicio').then(function (r) {
+    if (r.anio) $('t-entrar').textContent = 'Panel de vacaciones ' + r.anio;
+    if (!r.configurado) { mostrar('alta'); return; }
+    var c = null; try { c = sessionStorage.getItem('vac_admin'); } catch (e) {}
+    if (c) entrar(c); else mostrar('entrar');
+  }).catch(function () { mostrar('entrar', SIN_RED); });
+})();
+</script>
+</body>
+</html>
