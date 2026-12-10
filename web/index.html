@@ -496,6 +496,8 @@
         var q = queda(p.caduca);
         extra = '<p class="reloj">' + ICONO.reloj + '<span>Días reservados ' + S.datos.plazo_horas + ' h' + (q ? ' · quedan ' + q : '') + '</span></p>' +
           '<button class="enlace" type="button" data-cancelar="' + p.id + '">Cancelar petición</button>';
+      } else if (p.estado === 'confirmada') {
+        extra = '<button class="enlace" type="button" data-calendario="' + p.id + '">Añadir a mi calendario</button>';
       } else if (p.estado === 'caducada') {
         extra = '<p class="reloj"><span>Pasó el plazo y los días quedaron libres. Puedes volver a pedirlos.</span></p>';
       } else if (p.estado === 'rechazada' || p.estado === 'anulada') {
@@ -622,6 +624,43 @@
       .then(function (r) { if (!r.ok) alertaLista(r.mensaje); return cargar(true); })
       .catch(function () { alertaLista(SIN_RED); boton.disabled = false; });
   }
+  // Archivo de calendario (.ics) con las vacaciones confirmadas de una petición.
+  // Lo abren el calendario del iPhone, Google Calendar, Outlook...
+  function tramos(dias) {
+    var t = [], ini = dias[0], ant = dias[0];
+    for (var i = 1; i <= dias.length; i++) {
+      if (i < dias.length && dias[i] === suma(ant, 1)) { ant = dias[i]; continue; }
+      t.push([ini, ant]); ini = ant = dias[i];
+    }
+    return t;
+  }
+  function icsDe(p) {
+    var sello = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z';
+    var lineas = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Vacaciones//ES', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH'];
+    tramos(p.dias).forEach(function (t) {
+      lineas.push('BEGIN:VEVENT',
+        'UID:' + p.id + '-' + t[0] + '@vacaciones',
+        'DTSTAMP:' + sello,
+        'DTSTART;VALUE=DATE:' + t[0].replace(/-/g, ''),
+        'DTEND;VALUE=DATE:' + suma(t[1], 1).replace(/-/g, ''),   // el fin no se incluye: es el día siguiente
+        'SUMMARY:Vacaciones',
+        'DESCRIPTION:Vacaciones confirmadas',
+        'TRANSP:TRANSPARENT',
+        'END:VEVENT');
+    });
+    lineas.push('END:VCALENDAR');
+    return lineas.join('\r\n') + '\r\n';
+  }
+  function anadirAlCalendario(id) {
+    var p = null;
+    S.datos.peticiones.forEach(function (x) { if (x.id === id) p = x; });
+    if (!p) return;
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([icsDe(p)], { type: 'text/calendar;charset=utf-8' }));
+    a.download = 'vacaciones-' + rango(p.dias).replace(/[^0-9A-Za-zñáéíóú]+/g, '-').replace(/^-|-$/g, '') + '.ics';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+  }
   function alertaLista(texto) {
     var p = document.createElement('p'); p.className = 'error'; p.setAttribute('role', 'alert'); p.textContent = texto;
     $('lista').prepend(p);
@@ -652,12 +691,13 @@
   $('n-peticiones').addEventListener('click', function () { S.vista = 'peticiones'; aviso(null); pintarTodo(); window.scrollTo(0, 0); });
   $('lista').addEventListener('click', function (ev) {
     var c = ev.target.closest('[data-cancelar]'); if (c) { cancelar(c); return; }
+    var k = ev.target.closest('[data-calendario]'); if (k) { anadirAlCalendario(k.getAttribute('data-calendario')); return; }
     var ir = ev.target.closest('[data-ir]'); if (ir) { S.vista = 'calendario'; pintarTodo(); }
   });
 
-  // Se refresca solo: al volver a la pestaña y cada minuto
+  // Se refresca solo: al volver a la pestaña y cada 20 segundos
   document.addEventListener('visibilitychange', function () { if (!document.hidden && S.datos && !S.enviando) cargar(true); });
-  setInterval(function () { if (!document.hidden && S.datos && !S.enviando) cargar(true); }, 60000);
+  setInterval(function () { if (!document.hidden && S.datos && !S.enviando) cargar(true); }, 20000);
 
   /* ---------- Arranque ---------- */
   rpc('vac_admin_inicio').then(function (r) {

@@ -167,6 +167,24 @@
   .reglas { margin: 8px 0 0; padding-left: 18px; font-size: 13.5px; color: var(--tinta-2); }
   .reglas li { margin: 3px 0; }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+  /* ----- Plantilla para imprimir: un mes por hoja A4 horizontal ----- */
+  #imprimible { display: none; }
+  @page { size: A4 landscape; margin: 9mm; }
+  @media print {
+    body.imprimiendo { background: #fff; padding: 0; }
+    body.imprimiendo > *:not(#imprimible) { display: none !important; }
+    body.imprimiendo #imprimible { display: block; }
+  }
+  .hoja { padding: 0 .3mm; break-after: page; page-break-after: always; font-family: Arial, Helvetica, sans-serif; color: #000; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .hoja:last-child { break-after: auto; page-break-after: auto; }
+  .hoja h2 { display: flex; justify-content: space-between; margin: 0; padding: 3mm 4mm; background: #B7C7E6; font-size: 22pt; font-weight: 400; text-transform: uppercase; }
+  .hoja table { width: 100%; margin: 0; border-collapse: collapse; table-layout: fixed; font-size: 10pt; }
+  .hoja th { padding: 2.5mm 0; border: .3mm solid #000; background: #F2D9C7; color: #000; font-size: 11pt; font-weight: 400; letter-spacing: 0; text-align: center; text-transform: uppercase; }
+  .hoja td { padding: 1mm 1.5mm; border: .3mm solid #000; vertical-align: top; overflow: hidden; }
+  .hoja td b { display: block; font-size: 11pt; font-weight: 700; margin-bottom: .5mm; }
+  .hoja td span { display: block; font-size: 12pt; line-height: 1.2; text-transform: uppercase; overflow-wrap: anywhere; }
+  .hoja .pie-hoja { margin: 1.5mm 0 0; font-size: 8pt; color: #444; }
 </style>
 </head>
 <body>
@@ -234,6 +252,8 @@
     </aside>
   </div>
 </div>
+
+<div id="imprimible"></div>
 
 <script src="config.js"></script>
 <script>
@@ -395,7 +415,8 @@
   function htmlConfirmadas() {
     var ps = S.d.peticiones.filter(function (p) { return p.estado === 'confirmada'; });
     var h = ps.length ? '<p class="nota">Para cambiar unas vacaciones confirmadas, anúlalas y que la persona vuelva a pedir.</p>' +
-        '<p style="margin:0 0 14px"><button class="boton linea" type="button" id="b-calendario">Descargar calendario (Excel)</button></p>' +
+        '<p style="margin:0 0 14px;display:flex;flex-wrap:wrap;gap:10px"><button class="boton" type="button" id="b-imprimir">Imprimir calendario</button>' +
+        '<button class="boton linea" type="button" id="b-calendario">Descargar calendario (Excel)</button></p>' +
         ps.map(function (p) { return tarjeta(p, '<button class="boton linea" type="button" data-accion="anular" data-id="' + p.id + '">Anular</button><span></span>'); }).join('')
       : '<div class="vacio">Todavía no hay vacaciones confirmadas.</div>';
     var viejas = S.d.peticiones.filter(function (p) { return HIST[p.estado]; })
@@ -493,6 +514,43 @@
       det.hidden = false;
     } else det.hidden = true;
   }
+
+  // Plantilla para imprimir: los 12 meses, uno por hoja, con los nombres de quien
+  // tiene vacaciones confirmadas cada día. Los nombres salen de este ordenador.
+  function prepararImpresion() {
+    var anio = S.d.ajustes.anio, porD = {};
+    S.d.peticiones.forEach(function (p) {
+      if (p.estado !== 'confirmada') return;
+      var n = nombreDe(p.llave_id) || 'Sin nombre (' + GRUPOS[p.grupo] + ')';
+      p.dias.forEach(function (iso) { (porD[iso] = porD[iso] || []).push(n); });
+    });
+    var hoy = new Date(), impreso = hoy.getDate() + '/' + (hoy.getMonth() + 1) + '/' + hoy.getFullYear();
+    var cab = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'].map(function (d) { return '<th>' + d + '</th>'; }).join('');
+    var h = '';
+    for (var mes = 0; mes < 12; mes++) {
+      var primero = aIso(new Date(Date.UTC(anio, mes, 1))), ultimo = aIso(new Date(Date.UTC(anio, mes + 1, 0)));
+      var semanas = [], lunes;
+      for (lunes = lunesDe(primero); lunes <= ultimo; lunes = suma(lunes, 7)) semanas.push(lunes);
+      var alto = Math.floor(156 / semanas.length), filas = '';
+      semanas.forEach(function (l) {
+        filas += '<tr>';
+        for (var i = 0; i < 7; i++) {
+          var iso = suma(l, i);
+          if (mesDe(iso) !== mes || +iso.slice(0, 4) !== anio) { filas += '<td style="height:' + alto + 'mm"></td>'; continue; }
+          var nombres = (porD[iso] || []).slice().sort(function (a, b) { return a.localeCompare(b, 'es'); });
+          filas += '<td style="height:' + alto + 'mm"><b>' + num(iso) + '</b>' + nombres.map(function (x) { return '<span>' + esc(x) + '</span>'; }).join('') + '</td>';
+        }
+        filas += '</tr>';
+      });
+      h += '<section class="hoja"><h2><span>' + MESES[mes] + '</span><span>' + anio + '</span></h2>' +
+        '<table><thead><tr>' + cab + '</tr></thead><tbody>' + filas + '</tbody></table>' +
+        '<p class="pie-hoja">Vacaciones confirmadas · impreso el ' + impreso + '</p></section>';
+    }
+    $('imprimible').innerHTML = h;
+    document.body.classList.add('imprimiendo');
+  }
+  function imprimirCalendario() { prepararImpresion(); window.print(); }
+  window.addEventListener('afterprint', function () { document.body.classList.remove('imprimiendo'); $('imprimible').innerHTML = ''; });
 
   /* ----- Acciones ----- */
   function errorPanel(t) { var e = $('e-panel'); if (t) { e.textContent = t; e.hidden = false; } else e.hidden = true; }
@@ -659,6 +717,7 @@
     if (t.id === 'j-copiar') { copiar($('j-generada-texto').textContent, t, 'Copiada'); return; }
     if (t.id === 'b-descargar') descargarCopia();
     if (t.id === 'b-calendario') descargarCalendario();
+    if (t.id === 'b-imprimir') imprimirCalendario();
   });
   // Mientras se escribe en un campo de texto no se repinta la columna (un archivo elegido no cuenta)
   $('izq').addEventListener('input', function (ev) {
@@ -696,7 +755,7 @@
   });
 
   document.addEventListener('visibilitychange', function () { if (!document.hidden && S.d) cargar(true); });
-  setInterval(function () { if (!document.hidden && S.d) cargar(true); }, 60000);
+  setInterval(function () { if (!document.hidden && S.d) cargar(true); }, 20000);
 
   /* ----- Arranque ----- */
   rpc('vac_admin_inicio').then(function (r) {
