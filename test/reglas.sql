@@ -140,6 +140,74 @@ select public.t('H2 la petición vieja sale como caducada',
 select public.t('H3 el admin ya no puede confirmar una caducada',
   (public.vac_admin_resolver('clave-de-pruebas-1', (select id from cad limit 1), 'confirmar')->>'error') = 'estado');
 
+-- J. El admin apunta días a mano (quedan confirmados; avisa si rompe reglas o cupo)
+reset role;
+create temp table ll as
+  select k, (select id from vac.llaves where hash = vac.huella(k)) as id
+  from (values ('SALA-0001'),('SALA-0002'),('SALA-0003'),('SALA-0004'),('BARR-0001'),('BARR-0002'),('RESP-0001')) v(k);
+grant select on ll to anon;
+create or replace function public.id_de(p_k text) returns uuid language sql as $$ select id from ll where k = p_k $$;
+create or replace function public.pet(p_llave text, p_dia text) returns jsonb language sql as
+$$ select j from jsonb_array_elements(public.vac_entrar(p_llave)->'peticiones') j
+    where j->'dias'->>0 = p_dia and j->>'estado' in ('pendiente','confirmada') limit 1 $$;
+set role anon;
+
+select public.t('J1 apuntar con clave mala falla', (public.vac_admin_apuntar('mala', public.id_de('SALA-0004'), 'semana', public.semana('2027-03-01'))->>'error') = 'clave');
+select public.t('J2 llave que no existe', (public.vac_admin_apuntar('clave-de-pruebas-1', gen_random_uuid(), 'semana', public.semana('2027-03-01'))->>'error') = 'llave');
+select public.t('J3 el admin apunta una semana de marzo', (public.vac_admin_apuntar('clave-de-pruebas-1', public.id_de('SALA-0004'), 'semana', public.semana('2027-03-01'))->>'ok') = 'true');
+select public.t('J4 el trabajador la ve ya confirmada', (public.pet('SALA-0004', '2027-03-01')->>'estado') = 'confirmada');
+select public.t('J5 y no puede cancelarla', (public.vac_cancelar('SALA-0004', (public.pet('SALA-0004', '2027-03-01')->>'id')::uuid)->>'error') = 'estado');
+select public.t('J6 a otro de sala le sale ocupada', (public.vac_pedir('SALA-0001','semana',public.semana('2027-03-01'))->>'error') = 'ocupado');
+select public.t('J7 apuntar a otro de sala la misma semana: avisa y no guarda',
+  r->>'error' = 'aviso' and jsonb_array_length(r->'choques') = 7 and r->>'cupo' is null
+  and r->'choques'->>0 = '2027-03-01' and public.pet('SALA-0001', '2027-03-01') is null)
+from (select public.vac_admin_apuntar('clave-de-pruebas-1', public.id_de('SALA-0001'), 'semana', public.semana('2027-03-01')) as r) x;
+select public.t('J8 con "guardar de todos modos" sí se guarda', (public.vac_admin_apuntar('clave-de-pruebas-1', public.id_de('SALA-0001'), 'semana', public.semana('2027-03-01'), true)->>'ok') = 'true'
+  and (public.pet('SALA-0001', '2027-03-01')->>'estado') = 'confirmada');
+select public.t('J9 la misma persona no puede tener un día dos veces, ni forzando',
+  (public.vac_admin_apuntar('clave-de-pruebas-1', public.id_de('SALA-0001'), 'dias', array['2027-03-03']::date[], true)->>'error') = 'repetido');
+select public.t('J10 semana que no va de lunes a domingo', (public.vac_admin_apuntar('clave-de-pruebas-1', public.id_de('SALA-0004'), 'semana', public.semana('2027-03-09'), true)->>'error') = 'semana');
+select public.t('J11 días de otro año', (public.vac_admin_apuntar('clave-de-pruebas-1', public.id_de('SALA-0004'), 'dias', array['2028-01-03']::date[], true)->>'error') = 'anio');
+select public.t('J12 sin días', (public.vac_admin_apuntar('clave-de-pruebas-1', public.id_de('SALA-0004'), 'dias', array[]::date[], true)->>'error') = 'dias');
+select public.t('J13 quinta semana: avisa del cupo y no guarda',
+  r->>'error' = 'aviso' and r->>'cupo' like 'Llevaría 5 semanas%' and jsonb_array_length(r->'choques') = 0
+  and public.pet('SALA-0003', '2027-09-06') is null)
+from (select public.vac_admin_apuntar('clave-de-pruebas-1', public.id_de('SALA-0003'), 'semana', public.semana('2027-09-06')) as r) x;
+select public.t('J14 quinta semana forzada: se guarda y el panel cuenta 5',
+  (public.vac_admin_apuntar('clave-de-pruebas-1', public.id_de('SALA-0003'), 'semana', public.semana('2027-09-06'), true)->>'ok') = 'true'
+  and (select (l->>'semanas_usadas')::int from jsonb_array_elements(public.vac_admin_panel('clave-de-pruebas-1')->'llaves') l where (l->>'id')::uuid = public.id_de('SALA-0003')) = 5);
+select public.t('J15 al trabajador con 5 semanas no le quedan negativas', (public.vac_pedir('SALA-0003','semana',public.semana('2027-09-13'))->>'error') = 'cupo');
+select public.t('J16 cuatro días sueltos: avisa del cupo',
+  (public.vac_admin_apuntar('clave-de-pruebas-1', public.id_de('RESP-0001'), 'dias', array['2027-10-05','2027-10-06','2027-10-07','2027-10-08']::date[])->>'cupo') like 'Llevaría % días sueltos%');
+select public.t('J17 dos días sueltos no seguidos: se guardan',
+  (public.vac_admin_apuntar('clave-de-pruebas-1', public.id_de('RESP-0001'), 'dias', array['2027-10-05','2027-10-14']::date[])->>'ok') = 'true'
+  and jsonb_array_length(public.pet('RESP-0001', '2027-10-05')->'dias') = 2);
+
+-- Cambiar los días de algo ya apuntado
+select public.t('J18 cambiar la semana de marzo a otra: misma petición, días nuevos',
+  r->>'ok' = 'true' and r->>'id' = v.id and public.pet('SALA-0004', '2027-03-01') is null
+  and (public.pet('SALA-0004', '2027-03-15')->>'id') = v.id and (public.pet('SALA-0004', '2027-03-15')->'dias'->>6) = '2027-03-21')
+from (select public.pet('SALA-0004', '2027-03-01')->>'id' as id) v,
+     lateral (select public.vac_admin_apuntar('clave-de-pruebas-1', public.id_de('SALA-0004'), 'semana', public.semana('2027-03-15'), false, v.id::uuid) as r) x;
+select public.t('J19 guardar el cambio con los mismos días no choca consigo misma',
+  (public.vac_admin_apuntar('clave-de-pruebas-1', public.id_de('SALA-0004'), 'semana', public.semana('2027-03-15'), false, (public.pet('SALA-0004', '2027-03-15')->>'id')::uuid)->>'ok') = 'true');
+select public.t('J20 no se puede cambiar la petición de otra persona',
+  (public.vac_admin_apuntar('clave-de-pruebas-1', public.id_de('SALA-0002'), 'semana', public.semana('2027-03-22'), true, (public.pet('SALA-0004', '2027-03-15')->>'id')::uuid)->>'error') = 'estado');
+select public.t('J21 cambiar a una semana que choca: avisa y deja la petición como estaba',
+  r->>'error' = 'aviso' and (public.pet('SALA-0004', '2027-03-15')->>'estado') = 'confirmada')
+from (select public.vac_admin_apuntar('clave-de-pruebas-1', public.id_de('SALA-0004'), 'semana', public.semana('2027-03-01'), false, (public.pet('SALA-0004', '2027-03-15')->>'id')::uuid) as r) x;
+select public.t('J22 cambiar una pendiente la deja confirmada en los días nuevos',
+  v.estado = 'pendiente' and r->>'ok' = 'true' and (public.pet('BARR-0002', '2027-04-05')->>'estado') = 'confirmada' and public.pet('BARR-0002', '2027-08-16') is null)
+from (select public.pet('BARR-0002', '2027-08-16')->>'id' as id, public.pet('BARR-0002', '2027-08-16')->>'estado' as estado) v,
+     lateral (select public.vac_admin_apuntar('clave-de-pruebas-1', public.id_de('BARR-0002'), 'semana', public.semana('2027-04-05'), false, v.id::uuid) as r) x;
+select public.t('J23 el admin quita (anula) algo apuntado a mano y el hueco queda libre',
+  (public.vac_admin_resolver('clave-de-pruebas-1', (public.pet('SALA-0004', '2027-03-15')->>'id')::uuid, 'anular')->>'ok') = 'true'
+  and (public.vac_pedir('SALA-0002','semana',public.semana('2027-03-15'))->>'ok') = 'true');
+select public.t('J24 ya anulada no se puede cambiar',
+  (public.vac_admin_apuntar('clave-de-pruebas-1', public.id_de('SALA-0004'), 'semana', public.semana('2027-03-22'), true,
+     (select (j->>'id')::uuid from jsonb_array_elements(public.vac_entrar('SALA-0004')->'peticiones') j where j->>'estado' = 'anulada' limit 1))->>'error') = 'estado');
+select public.t('J25 con dos de sala forzados en marzo, a un tercero le sigue saliendo ocupado', (public.vac_entrar('SALA-0002')->'bloqueados') @> '["2027-03-01","2027-03-07"]'::jsonb);
+
 -- I. Ajustes y llaves
 select public.t('I1 cambiar plazo a 48 h', (public.vac_admin_ajustes('clave-de-pruebas-1', 48)->>'ok') = 'true');
 select public.t('I2 el panel lo refleja', (public.vac_admin_panel('clave-de-pruebas-1')->'ajustes'->>'plazo_horas') = '48');

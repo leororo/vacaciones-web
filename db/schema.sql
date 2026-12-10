@@ -450,6 +450,120 @@ begin
   return jsonb_build_object('ok', true);
 end $$;
 
+-- El admin apunta a mano los días de una persona, o cambia los de una
+-- petición que ya existe (p_cambia). Quedan confirmados al momento.
+-- Si pasan del cupo o chocan con la regla de coincidencias no se guardan
+-- a la primera: se devuelve el aviso y solo se guardan con p_forzar.
+create function public.vac_admin_apuntar(
+  p_clave text, p_llave_id uuid, p_tipo text, p_dias date[],
+  p_forzar boolean default false, p_cambia uuid default null) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_aj      vac.ajustes;
+  v_llave   vac.llaves;
+  v_dias    date[];
+  v_n       int;
+  v_sem     int;
+  v_sueltos int;
+  v_cupo    text;
+  v_choques date[];
+  v_id      uuid;
+begin
+  if not vac.es_admin(p_clave) then
+    return vac.fallo('clave', 'Clave incorrecta.');
+  end if;
+  perform pg_advisory_xact_lock(727027);
+  perform vac.caducar();
+  select * into v_aj from vac.ajustes;
+  select * into v_llave from vac.llaves where id = p_llave_id;
+  if not found then
+    return vac.fallo('llave', 'No encuentro esa llave.');
+  end if;
+  if p_cambia is not null and not exists (
+    select 1 from vac.peticiones p
+     where p.id = p_cambia and p.llave_id = v_llave.id and p.estado in ('pendiente', 'confirmada')) then
+    return vac.fallo('estado', 'Esos días ya no se pueden cambiar: puede que se hayan quitado o que hayan caducado.');
+  end if;
+
+  select array_agg(distinct d order by d) into v_dias from unnest(p_dias) as d where d is not null;
+  v_n := coalesce(array_length(v_dias, 1), 0);
+  if v_n = 0 then
+    return vac.fallo('dias', 'Marca primero los días.');
+  end if;
+  if p_tipo = 'semana' then
+    if v_n <> 7 or extract(isodow from v_dias[1]) <> 1 or v_dias[7] <> v_dias[1] + 6 then
+      return vac.fallo('semana', 'Las semanas van completas, de lunes a domingo.');
+    end if;
+  elsif p_tipo = 'dias' then
+    if v_n > 31 then
+      return vac.fallo('dias', 'Son demasiados días de una vez.');
+    end if;
+  else
+    return vac.fallo('tipo', 'Petición no válida.');
+  end if;
+  if exists (select 1 from unnest(v_dias) as d where extract(year from d) <> v_aj.anio) then
+    return vac.fallo('anio', 'Todos los días tienen que ser de ' || v_aj.anio || '.');
+  end if;
+
+  -- Una misma persona no puede tener el mismo día dos veces
+  if exists (
+    select 1 from vac.peticion_dias d
+    join vac.peticiones p on p.id = d.peticion_id
+    where p.llave_id = v_llave.id and p.estado in ('pendiente', 'confirmada')
+      and p.id is distinct from p_cambia and d.dia = any (v_dias)) then
+    return vac.fallo('repetido', 'Esa persona ya tiene apuntado alguno de esos días.');
+  end if;
+
+  -- Avisos: cupo y coincidencias con otras personas
+  select count(*) filter (where p.tipo = 'semana'),
+         coalesce(sum((select count(*) from vac.peticion_dias d where d.peticion_id = p.id))
+                  filter (where p.tipo = 'dias'), 0)
+    into v_sem, v_sueltos
+    from vac.peticiones p
+   where p.llave_id = v_llave.id and p.estado in ('pendiente', 'confirmada')
+     and p.id is distinct from p_cambia;
+  if p_tipo = 'semana' and v_sem + 1 > v_aj.semanas_por_persona then
+    v_cupo := 'Llevaría ' || (v_sem + 1) || ' semanas completas y el cupo es de ' || v_aj.semanas_por_persona || '.';
+  elsif p_tipo = 'dias' and v_sueltos + v_n > v_aj.dias_sueltos then
+    v_cupo := 'Llevaría ' || (v_sueltos + v_n) || ' días sueltos y el cupo es de ' || v_aj.dias_sueltos || '.';
+  end if;
+
+  select array_agg(t.dia order by t.dia) into v_choques
+  from (
+    select d as dia,
+           (count(*) filter (where l.grupo = 'sala'))::int         as s,
+           (count(*) filter (where l.grupo = 'barra'))::int        as b,
+           (count(*) filter (where l.grupo = 'responsables'))::int as r
+    from unnest(v_dias) as d
+    left join vac.peticion_dias pd on pd.dia = d
+    left join vac.peticiones p on p.id = pd.peticion_id
+         and p.id is distinct from p_cambia
+         and (p.estado = 'confirmada' or (p.estado = 'pendiente' and p.caduca > now()))
+    left join vac.llaves l on l.id = p.llave_id
+    group by d
+  ) t
+  where not vac.cabe(v_llave.grupo, vac.es_tranquila(t.dia), t.s, t.b, t.r);
+
+  if not coalesce(p_forzar, false) and (v_cupo is not null or v_choques is not null) then
+    return jsonb_build_object(
+      'ok', false, 'error', 'aviso',
+      'mensaje', 'Esos días no cumplen las reglas. Revísalo antes de guardar.',
+      'cupo', v_cupo,
+      'choques', coalesce(to_jsonb(v_choques), '[]'::jsonb));
+  end if;
+
+  if p_cambia is null then
+    insert into vac.peticiones (llave_id, tipo, estado, caduca, resuelta)
+    values (v_llave.id, p_tipo, 'confirmada', now(), now()) returning id into v_id;
+  else
+    v_id := p_cambia;
+    update vac.peticiones set tipo = p_tipo, estado = 'confirmada', resuelta = now() where id = v_id;
+    delete from vac.peticion_dias where peticion_id = v_id;
+  end if;
+  insert into vac.peticion_dias (peticion_id, dia) select v_id, d from unnest(v_dias) as d;
+  return jsonb_build_object('ok', true, 'id', v_id);
+end $$;
+
 -- Dar de alta una llave. La llave se crea en el ordenador de la oficina;
 -- aquí solo llega para guardar su huella y su grupo.
 create function public.vac_admin_crear_llave(p_clave text, p_llave text, p_grupo text) returns jsonb
@@ -514,6 +628,7 @@ revoke all on function public.vac_admin_configurar(text, text)          from pub
 revoke all on function public.vac_admin_cambiar_clave(text, text)       from public;
 revoke all on function public.vac_admin_panel(text)                     from public;
 revoke all on function public.vac_admin_resolver(text, uuid, text)      from public;
+revoke all on function public.vac_admin_apuntar(text, uuid, text, date[], boolean, uuid) from public;
 revoke all on function public.vac_admin_crear_llave(text, text, text)   from public;
 revoke all on function public.vac_admin_llave_activa(text, uuid, boolean) from public;
 revoke all on function public.vac_admin_ajustes(text, int)              from public;
@@ -526,6 +641,7 @@ grant execute on function public.vac_admin_configurar(text, text)          to an
 grant execute on function public.vac_admin_cambiar_clave(text, text)       to anon, authenticated;
 grant execute on function public.vac_admin_panel(text)                     to anon, authenticated;
 grant execute on function public.vac_admin_resolver(text, uuid, text)      to anon, authenticated;
+grant execute on function public.vac_admin_apuntar(text, uuid, text, date[], boolean, uuid) to anon, authenticated;
 grant execute on function public.vac_admin_crear_llave(text, text, text)   to anon, authenticated;
 grant execute on function public.vac_admin_llave_activa(text, uuid, boolean) to anon, authenticated;
 grant execute on function public.vac_admin_ajustes(text, int)              to anon, authenticated;

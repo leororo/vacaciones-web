@@ -29,7 +29,8 @@
     --ambar-osc: #B45309;
     --blanco: #FFFFFF;
   }
-  * { box-sizing: border-box; }
+  /* touch-action: manipulation quita el zoom por doble toque; el pellizco con dos dedos sigue funcionando */
+  * { box-sizing: border-box; touch-action: manipulation; }
   html { -webkit-text-size-adjust: 100%; }
   body {
     margin: 0; background: var(--fondo); color: var(--tinta);
@@ -38,7 +39,7 @@
     -webkit-font-smoothing: antialiased;
   }
   button, input { font: inherit; color: inherit; }
-  button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  button { cursor: pointer; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; }
   [hidden] { display: none !important; }
   :focus-visible { outline: 3px solid var(--tinta); outline-offset: 2px; }
 
@@ -127,6 +128,7 @@
   .dia.elegido { border-color: var(--coral); background: var(--coral); color: var(--blanco); }
   .dia.pendiente { border-color: var(--ambar); background: var(--ambar-claro); color: var(--ambar-osc); cursor: default; }
   .dia.confirmado { border-color: var(--verde); background: var(--verde); color: var(--blanco); cursor: default; }
+  .dia.foco { outline: 3px solid var(--tinta); outline-offset: 1px; }
   .marca {
     position: absolute; right: -5px; bottom: -5px; width: 20px; height: 20px; border-radius: 50%;
     background: var(--blanco); border: 1.5px solid currentColor; display: grid; place-items: center;
@@ -161,9 +163,13 @@
 
   /* ---------- Mis peticiones ---------- */
   .tarjeta { border: 1.5px solid var(--linea); border-radius: 16px; padding: 16px 16px 14px; margin: 14px 0 0; box-shadow: 0 2px 6px rgba(27,42,65,.04); }
+  .tarjeta[data-ver] { cursor: pointer; }
   .tarjeta h3 { margin: 0 0 10px; font-size: 19px; font-weight: 700; }
+  .tarjeta h3 button { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; padding: 0; border: 0; background: none; font: inherit; text-align: left; }
+  .tarjeta h3 svg { flex: none; width: 18px; height: 18px; color: var(--gris); }
+  .fila-sello { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
   .tarjeta .tipo { font-size: 12.5px; font-weight: 600; color: var(--tinta-3); margin: -6px 0 10px; }
-  .sello { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 8px; font-size: 13px; font-weight: 700; }
+  .sello { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 4px 12px; border-radius: 8px; font-size: 13px; font-weight: 700; }
   .sello svg { width: 13px; height: 13px; }
   .s-pendiente { background: var(--ambar-claro); border: 1.2px solid var(--ambar); color: var(--ambar-osc); }
   .s-confirmada { background: var(--verde); color: var(--blanco); }
@@ -172,6 +178,7 @@
   .reloj { display: flex; align-items: center; gap: 7px; margin: 12px 0 0; font-size: 13px; color: var(--tinta-3); }
   .reloj svg { width: 15px; height: 15px; flex: none; }
   .enlace { margin: 12px 0 0; border: 1.5px solid #CBD5E1; background: var(--blanco); border-radius: 10px; min-height: 42px; padding: 8px 14px; font-size: 14px; font-weight: 700; }
+  .enlace.chico { margin: 0; min-height: 32px; padding: 4px 12px; border-width: 1.2px; border-radius: 8px; font-size: 13px; }
   .enlace.seguro { border-color: var(--coral); color: var(--coral-osc); background: #FFF0EE; }
   .vacio { margin: 28px 0 0; padding: 22px 18px; border: 1.5px dashed #CBD5E1; border-radius: 16px; text-align: center; color: var(--tinta-2); font-size: 15px; }
   .vacio button { margin-top: 12px; }
@@ -244,7 +251,7 @@
         <button class="salir" type="button" id="b-salir-2">Salir</button>
       </div>
       <div id="lista"></div>
-      <p class="al-pie">Una vez confirmada, solo el encargado puede cambiarla.</p>
+      <p class="al-pie">Toca una petición para verla en el calendario. Una vez confirmada, solo el encargado puede cambiarla.</p>
     </main>
 
     <div class="fondo">
@@ -272,10 +279,11 @@
   var ICONO = {
     candado: '<svg viewBox="0 0 12 12" fill="currentColor"><rect x="2" y="5.2" width="8" height="5.6" rx="1.4"/><path d="M3.8 5.4V3.9a2.2 2.2 0 0 1 4.4 0v1.5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>',
     visto: '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6.4 5 8.8l4.6-5.4"/></svg>',
+    ir: '<svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3.5 12.5 9 7 14.5"/></svg>',
     reloj: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.2"/><path d="M8 4.6V8l2.3 1.5"/></svg>'
   };
 
-  var S = { llave: null, datos: null, modo: 'semana', mes: 0, elegidas: [], vista: 'calendario', desfase: 0, enviando: false };
+  var S = { llave: null, datos: null, modo: 'semana', mes: 0, elegidas: [], vista: 'calendario', desfase: 0, enviando: false, foco: null };
   var $ = function (id) { return document.getElementById(id); };
 
   /* ---------- Fechas (siempre como texto AAAA-MM-DD) ---------- */
@@ -439,7 +447,8 @@
 
   function celdaHtml(iso, cls, mes, datos, etiqueta, marca, pulsado) {
     var otro = mesDe(iso) !== mes ? ' otro-mes' : '';
-    return '<button type="button" class="dia ' + (cls === 'libre' ? '' : cls) + otro + '" ' + datos +
+    var foco = S.foco && S.foco.indexOf(iso) >= 0 ? ' foco' : '';
+    return '<button type="button" class="dia ' + (cls === 'libre' ? '' : cls) + otro + foco + '" ' + datos +
       ' aria-label="' + etiqueta + '"' + (cls === 'libre' || cls === 'elegido' ? ' aria-pressed="' + (pulsado ? 'true' : 'false') + '"' : '') + '>' +
       num(iso) + marca + '</button>';
   }
@@ -491,21 +500,22 @@
     }
     ps.forEach(function (p) {
       var s = SELLOS[p.estado] || SELLOS.cancelada;
-      var extra = '';
+      var extra = '', junto = '';
       if (p.estado === 'pendiente') {
         var q = queda(p.caduca);
         extra = '<p class="reloj">' + ICONO.reloj + '<span>Días reservados ' + S.datos.plazo_horas + ' h' + (q ? ' · quedan ' + q : '') + '</span></p>' +
           '<button class="enlace" type="button" data-cancelar="' + p.id + '">Cancelar petición</button>';
       } else if (p.estado === 'confirmada') {
-        extra = '<button class="enlace" type="button" data-calendario="' + p.id + '">Añadir a mi calendario</button>';
+        junto = '<button class="enlace chico" type="button" data-calendario="' + p.id + '">Añadir a mi calendario</button>';
       } else if (p.estado === 'caducada') {
         extra = '<p class="reloj"><span>Pasó el plazo y los días quedaron libres. Puedes volver a pedirlos.</span></p>';
       } else if (p.estado === 'rechazada' || p.estado === 'anulada') {
         extra = '<p class="reloj"><span>Esos días han quedado libres. Puedes pedir otros.</span></p>';
       }
-      html += '<article class="tarjeta"><h3>' + rango(p.dias) + '</h3>' +
+      html += '<article class="tarjeta" data-ver="' + p.id + '"><h3><button type="button" aria-label="' + rango(p.dias) + ', ver en el calendario">' +
+        '<span>' + rango(p.dias) + '</span>' + ICONO.ir + '</button></h3>' +
         '<p class="tipo">' + (p.tipo === 'semana' ? 'Semana completa' : plural(p.dias.length, 'día suelto', 'días sueltos')) + '</p>' +
-        '<span class="sello ' + s[0] + '">' + (p.estado === 'confirmada' ? ICONO.candado : '') + s[1] + '</span>' + extra + '</article>';
+        '<div class="fila-sello"><span class="sello ' + s[0] + '">' + (p.estado === 'confirmada' ? ICONO.candado : '') + s[1] + '</span>' + junto + '</div>' + extra + '</article>';
     });
     $('lista').innerHTML = html;
   }
@@ -661,6 +671,18 @@
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
   }
+  // Desde una tarjeta de "Mis peticiones": abre el calendario en el mes de esos días y los señala un momento
+  var FOCO_T = null;
+  function verEnCalendario(id) {
+    var p = null;
+    S.datos.peticiones.forEach(function (x) { if (x.id === id) p = x; });
+    if (!p || !p.dias.length) return;
+    if (anioDe(p.dias[0]) === S.datos.anio) S.mes = mesDe(p.dias[0]);
+    S.vista = 'calendario'; S.foco = p.dias.slice();
+    pintarTodo(); window.scrollTo(0, 0);
+    clearTimeout(FOCO_T);
+    FOCO_T = setTimeout(function () { S.foco = null; if (S.datos) pintarMes(); }, 3500);
+  }
   function alertaLista(texto) {
     var p = document.createElement('p'); p.className = 'error'; p.setAttribute('role', 'alert'); p.textContent = texto;
     $('lista').prepend(p);
@@ -692,7 +714,8 @@
   $('lista').addEventListener('click', function (ev) {
     var c = ev.target.closest('[data-cancelar]'); if (c) { cancelar(c); return; }
     var k = ev.target.closest('[data-calendario]'); if (k) { anadirAlCalendario(k.getAttribute('data-calendario')); return; }
-    var ir = ev.target.closest('[data-ir]'); if (ir) { S.vista = 'calendario'; pintarTodo(); }
+    var ir = ev.target.closest('[data-ir]'); if (ir) { S.vista = 'calendario'; pintarTodo(); return; }
+    var v = ev.target.closest('[data-ver]'); if (v) verEnCalendario(v.getAttribute('data-ver'));
   });
 
   // Se refresca solo: al volver a la pestaña y cada 20 segundos

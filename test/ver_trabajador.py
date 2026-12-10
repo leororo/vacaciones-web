@@ -1,6 +1,6 @@
 import asyncio, sys
 from playwright.async_api import async_playwright
-OUT='/home/claude/vacaciones/test/capturas/'
+OUT='/tmp/capturas/'
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])

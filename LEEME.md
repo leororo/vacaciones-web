@@ -49,6 +49,12 @@ Están en `db/schema.sql`, en la función `vac.cabe` (quién puede coincidir) y 
 (formato, cupo y plazos). Las fechas tranquilas están en la tabla `vac.fechas_tranquilas`
 y el plazo de confirmación se cambia desde el panel, pestaña "Ajustes".
 
+El admin puede apuntar o cambiar a mano los días de una persona (pestaña "Llaves", botón "Días"):
+quedan confirmados al momento. Lo hace `public.vac_admin_apuntar`; si los días pasan del cupo o
+chocan con la regla, avisa y solo los guarda si el admin lo pide expresamente.
+
 ## Pruebas
 
-Con un Postgres en local: `test/probar.sh` crea una base limpia y pasa las 84 comprobaciones de reglas.
+Con un Postgres en local: `test/probar.sh` crea una base limpia y pasa las 109 comprobaciones de reglas.
+`test/web.sh` prepara datos de ejemplo (`sembrar.sql`) y arranca un servidor de pruebas para las
+pruebas de pantallas (`ver_trabajador.py`, `ver_admin.py`, `ver_dias.py`, `ver_export.py`, en ese orden).
