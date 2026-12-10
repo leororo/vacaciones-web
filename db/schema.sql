@@ -78,6 +78,9 @@ alter table vac.peticion_dias     enable row level security;
 
 -- ---------------------------------------------------------------------
 -- Piezas internas
+--
+-- Aviso: la API de Supabase rechaza cualquier UPDATE o DELETE sin WHERE.
+-- Por eso las tablas de una sola fila se actualizan con "where id".
 -- ---------------------------------------------------------------------
 
 -- La llave se compara sin guiones, espacios ni minúsculas
@@ -358,7 +361,8 @@ begin
   end if;
   update vac.ajustes
      set admin_hash = extensions.crypt(p_clave, extensions.gen_salt('bf', 10)),
-         setup_hash = null;
+         setup_hash = null
+   where id;
   return jsonb_build_object('ok', true);
 end $$;
 
@@ -371,7 +375,7 @@ begin
   if length(coalesce(p_nueva, '')) < 10 then
     return vac.fallo('corta', 'La clave tiene que tener al menos 10 caracteres.');
   end if;
-  update vac.ajustes set admin_hash = extensions.crypt(p_nueva, extensions.gen_salt('bf', 10));
+  update vac.ajustes set admin_hash = extensions.crypt(p_nueva, extensions.gen_salt('bf', 10)) where id;
   return jsonb_build_object('ok', true);
 end $$;
 
@@ -492,7 +496,7 @@ begin
   if p_plazo_horas is null or p_plazo_horas < 1 or p_plazo_horas > 720 then
     return vac.fallo('plazo', 'El plazo tiene que estar entre 1 y 720 horas.');
   end if;
-  update vac.ajustes set plazo_horas = p_plazo_horas;
+  update vac.ajustes set plazo_horas = p_plazo_horas where id;
   return jsonb_build_object('ok', true);
 end $$;
 
@@ -543,6 +547,7 @@ revoke all on vac.latidos from public, anon, authenticated;
 create function public.vac_latido() returns jsonb
 language sql security definer set search_path = '' as $$
   update vac.latidos set ultimo = now(), veces = veces + 1
+   where id
   returning jsonb_build_object('ok', true, 'ultimo', ultimo)
 $$;
 revoke all on function public.vac_latido() from public;
